@@ -46,7 +46,7 @@
   </style>
 </head>
 <body class="min-h-screen flex justify-center py-3 px-2 sm:py-5">
-  <div class="w-full max-w-md bg-slate-950 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col">
+  <div id="app-shell" class="w-full max-w-md bg-slate-950 border border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col transition-all">
 
     <!-- CABECERA -->
     <header class="bg-slate-900/95 border-b border-slate-800 px-4 py-3.5 sticky top-0 z-30">
@@ -206,7 +206,7 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- VISTA 2: ADMINISTRADOR (CONTROL, MAPA Y CRONÓMETROS)      -->
+      <!-- VISTA 2: ADMINISTRADOR (CONTROL, MATRIZ, MAPA Y TIEMPOS)  -->
       <!-- ========================================================= -->
       <section id="view-admin" class="hidden space-y-4">
         <div class="glass-card rounded-2xl p-4 border-emerald-500/30 space-y-4">
@@ -215,26 +215,75 @@
               <p class="text-[11px] font-black uppercase tracking-wider text-emerald-400">
                 <i class="fa-solid fa-shield-halved mr-1"></i> Panel Administrador (Control Giovanni)
               </p>
-              <p class="text-[11px] text-slate-400 mt-0.5">Monitoreo GPS y tiempos reales Venezuela ↔ España</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Split contable, monitoreo GPS y tiempos reales Venezuela ↔ España</p>
             </div>
             <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-extrabold shrink-0">
               En Vivo
             </span>
           </div>
 
-          <div class="grid grid-cols-3 gap-2">
+          <!-- 4 BILLETERAS / SALDOS EN VIVO -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-center">
-              <p class="text-[9px] font-extrabold uppercase text-slate-400">Ganancia App</p>
-              <p id="admin-profit" class="text-base font-black text-emerald-400 mt-1">0,00 €</p>
+              <p class="text-[9px] font-extrabold uppercase text-slate-400">Total Recaudado</p>
+              <p id="admin-gross" class="text-base font-black text-white mt-1">0,00 €</p>
+              <p id="admin-orders-count" class="text-[9px] font-bold text-sky-400 mt-0.5">0 órdenes</p>
             </div>
-            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-center">
-              <p class="text-[9px] font-extrabold uppercase text-slate-400">Billetera Chofer</p>
+            <div class="bg-slate-900/90 border border-orange-500/30 rounded-xl p-2.5 text-center">
+              <p class="text-[9px] font-extrabold uppercase text-orange-300">Billetera Restaurante</p>
+              <p id="admin-restaurant-wallet" class="text-base font-black text-orange-400 mt-1">0,00 €</p>
+              <p class="text-[9px] font-bold text-slate-400 mt-0.5">Pago garantizado</p>
+            </div>
+            <div class="bg-slate-900/90 border border-amber-500/30 rounded-xl p-2.5 text-center">
+              <p class="text-[9px] font-extrabold uppercase text-amber-300">Billetera Chofer</p>
               <p id="admin-wallet" class="text-base font-black text-amber-400 mt-1">25,00 €</p>
+              <p id="admin-wallet-pending" class="text-[9px] font-bold text-slate-400 mt-0.5">Base 25,00 €</p>
             </div>
-            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-center">
-              <p class="text-[9px] font-extrabold uppercase text-slate-400">Órdenes Prueba</p>
-              <p id="admin-orders-count" class="text-base font-black text-sky-400 mt-1">0</p>
+            <div class="bg-slate-900/90 border border-emerald-500/30 rounded-xl p-2.5 text-center">
+              <p class="text-[9px] font-extrabold uppercase text-emerald-300">Ganancia App</p>
+              <p id="admin-profit" class="text-base font-black text-emerald-400 mt-1">0,00 €</p>
+              <p id="admin-profit-pending" class="text-[9px] font-bold text-slate-400 mt-0.5">Acreditado</p>
             </div>
+          </div>
+
+          <!-- MATRIZ CONTABLE DE REPARTO AUTOMÁTICO (SPLIT PAYMENT) -->
+          <div class="bg-slate-900/80 border border-emerald-500/30 rounded-2xl p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-[11px] font-black uppercase tracking-wider text-emerald-300">
+                <i class="fa-solid fa-table-columns mr-1"></i> Matriz Contable • Reparto Automático
+              </p>
+              <span class="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 text-[9px] font-bold">
+                Política: Depósito automático en corte
+              </span>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-slate-800">
+              <table class="w-full text-left border-collapse text-[11px] min-w-[480px]">
+                <thead>
+                  <tr class="bg-slate-950 text-slate-400 uppercase text-[9px] tracking-wider border-b border-slate-800">
+                    <th class="py-2 px-2.5 font-extrabold">Orden</th>
+                    <th class="py-2 px-2 font-extrabold text-right">Total Cliente</th>
+                    <th class="py-2 px-2 font-extrabold text-right text-orange-300">Restaurante</th>
+                    <th class="py-2 px-2 font-extrabold text-right text-amber-300">Chofer</th>
+                    <th class="py-2 px-2 font-extrabold text-right text-emerald-300">App</th>
+                    <th class="py-2 px-2.5 font-extrabold text-center">Liquidación</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-matrix-body" class="divide-y divide-slate-800/80 bg-slate-900/60">
+                  <tr>
+                    <td colspan="6" class="py-4 px-3 text-center text-slate-400 text-[11px]">
+                      Sin movimientos aún. El reparto por columnas aparecerá al instante al entrar un pedido.
+                    </td>
+                  </tr>
+                </tbody>
+                <tfoot id="admin-matrix-foot" class="bg-slate-950/95 border-t-2 border-slate-700 font-black text-xs"></tfoot>
+              </table>
+            </div>
+
+            <p class="text-[10px] text-slate-400 leading-relaxed">
+              <i class="fa-solid fa-circle-info text-sky-400 mr-1"></i>
+              <strong class="text-slate-200">Flujo centralizado:</strong> El cliente paga el 100% a la pasarela de Aranda Ven. El restaurante ve su monto garantizado al instante para despachar; el chofer y la app acreditan su parte al validar el PIN de entrega.
+            </p>
           </div>
 
           <!-- MAPA DE MONITOREO EN VIVO (ADMIN) -->
@@ -352,19 +401,20 @@
       <!-- VISTA 4: RESTAURANTE (IPHONE DE LUIS — ULTRALIVIANA)      -->
       <!-- ========================================================= -->
       <section id="view-restaurante" class="hidden space-y-4">
-        <div class="glass-card rounded-2xl p-4 border-emerald-500/30">
+        <div class="glass-card rounded-2xl p-4 border-emerald-500/30 space-y-2">
           <div class="flex items-start justify-between gap-2">
             <div>
               <p class="text-[11px] font-black uppercase tracking-wider text-emerald-400">
                 <i class="fa-solid fa-store mr-1"></i> Vista Restaurante • Burger King (C.C. El Campo)
               </p>
               <p class="text-xs text-slate-300 mt-1">
-                Recibe la orden, da el <strong class="text-white">"Ejecútese"</strong> y verifica el código de mostrador al entregar al chofer.
+                Cada orden llega con <strong class="text-emerald-300">pago garantizado</strong>. Da el <strong class="text-white">"Ejecútese"</strong> y verifica el código al entregar al chofer.
               </p>
             </div>
-            <span class="px-2.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[10px] font-extrabold text-center shrink-0">
-              Cocina<br/>BK
-            </span>
+            <div class="bg-orange-500/15 border border-orange-500/40 rounded-xl px-2.5 py-1.5 text-right shrink-0">
+              <p class="text-[9px] font-extrabold uppercase text-orange-300">Billetera BK</p>
+              <p id="restaurant-wallet-display" class="text-sm font-black text-orange-400">0,00 €</p>
+            </div>
           </div>
         </div>
 
@@ -374,7 +424,7 @@
     </main>
 
     <footer class="px-4 py-2.5 bg-slate-900/70 border-t border-slate-800 text-center text-[10px] text-slate-500">
-      Aranda Ven • GPS, Cronómetros y Sincronización en Vivo (Firebase)
+      Aranda Ven • Matriz Contable, GPS y Sincronización en Vivo (Firebase)
     </footer>
   </div>
 
@@ -521,6 +571,13 @@
       if (!valid.includes(viewName)) viewName = 'cliente';
       state.currentView = viewName;
 
+      // Ampliar el contenedor en Admin para ver la Matriz Contable cómoda en laptop
+      const shell = document.getElementById('app-shell');
+      if (shell) {
+        shell.classList.toggle('max-w-2xl', viewName === 'admin');
+        shell.classList.toggle('max-w-md', viewName !== 'admin');
+      }
+
       valid.forEach(v => {
         const sec = document.getElementById('view-' + v);
         if (sec) sec.classList.toggle('hidden', v !== viewName);
@@ -544,7 +601,7 @@
       if (viewName === 'admin' || viewName === 'cliente') {
         setTimeout(() => {
           updateMapForRole(viewName);
-        }, 120);
+        }, 140);
       }
     }
 
@@ -1152,13 +1209,74 @@
 
       const orders = state.orders;
       const delivered = orders.filter(o => o.driverStatus === 'entregado');
-      const totalProfit = delivered.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
-      const driverWallet = BASE_WALLET + delivered.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
+      const inProgress = orders.filter(o => o.driverStatus !== 'entregado');
 
-      document.getElementById('admin-profit').textContent = eur(totalProfit);
+      const totalGross = orders.reduce((acc, o) => acc + Number(o.total || 0), 0);
+      const restaurantWallet = orders.reduce((acc, o) => acc + Number(o.foodTotal || 0), 0);
+      const totalDeliveryAll = orders.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
+      const totalAppAll = orders.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
+
+      const totalProfit = delivered.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
+      const pendingProfit = inProgress.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
+      const driverWallet = BASE_WALLET + delivered.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
+      const pendingDriver = inProgress.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
+
+      // Actualizar tarjetas de saldos (Admin, Conductor y Restaurante)
+      document.getElementById('admin-gross').textContent = eur(totalGross);
+      document.getElementById('admin-orders-count').textContent = `${orders.length} ${orders.length === 1 ? 'orden' : 'órdenes'}`;
+      document.getElementById('admin-restaurant-wallet').textContent = eur(restaurantWallet);
       document.getElementById('admin-wallet').textContent = eur(driverWallet);
-      document.getElementById('admin-orders-count').textContent = String(orders.length);
+      document.getElementById('admin-wallet-pending').textContent = pendingDriver > 0 ? `+${eur(pendingDriver)} en ruta` : 'Base 25,00 €';
+      document.getElementById('admin-profit').textContent = eur(totalProfit);
+      document.getElementById('admin-profit-pending').textContent = pendingProfit > 0 ? `+${eur(pendingProfit)} en ruta` : 'Acreditado';
+
       document.getElementById('driver-wallet-display').textContent = eur(driverWallet);
+      document.getElementById('restaurant-wallet-display').textContent = eur(restaurantWallet);
+
+      // MATRIZ CONTABLE POR COLUMNAS (ADMIN)
+      const matrixBody = document.getElementById('admin-matrix-body');
+      const matrixFoot = document.getElementById('admin-matrix-foot');
+      if (orders.length === 0) {
+        matrixBody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-4 px-3 text-center text-slate-400 text-[11px]">
+              Sin movimientos aún. Al entrar un pedido verás aquí el desglose automático por columnas.
+            </td>
+          </tr>
+        `;
+        matrixFoot.innerHTML = '';
+      } else {
+        matrixBody.innerHTML = orders.map(ord => {
+          const settled = ord.driverStatus === 'entregado';
+          const statusPill = settled
+            ? '<span class="inline-block px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[9px] font-extrabold whitespace-nowrap">✓ Acreditado</span>'
+            : '<span class="inline-block px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9px] font-extrabold whitespace-nowrap">Retenido (PIN)</span>';
+          return `
+            <tr class="hover:bg-slate-800/50 transition">
+              <td class="py-2 px-2.5 whitespace-nowrap">
+                <p class="font-black text-white">${esc(ord.id)}</p>
+                <p class="text-[9px] text-slate-400 font-mono">${esc(ord.createdAtText || '')}</p>
+              </td>
+              <td class="py-2 px-2 text-right font-extrabold text-white whitespace-nowrap">${eur(ord.total)}</td>
+              <td class="py-2 px-2 text-right font-bold text-orange-300 whitespace-nowrap">${eur(ord.foodTotal)}</td>
+              <td class="py-2 px-2 text-right font-bold text-amber-300 whitespace-nowrap">${eur(ord.deliveryFee)}</td>
+              <td class="py-2 px-2 text-right font-bold text-emerald-300 whitespace-nowrap">${eur(ord.appFee)}</td>
+              <td class="py-2 px-2.5 text-center">${statusPill}</td>
+            </tr>
+          `;
+        }).join('');
+
+        matrixFoot.innerHTML = `
+          <tr>
+            <td class="py-2.5 px-2.5 text-slate-200 uppercase text-[10px]">Totales (${orders.length})</td>
+            <td class="py-2.5 px-2 text-right text-white whitespace-nowrap">${eur(totalGross)}</td>
+            <td class="py-2.5 px-2 text-right text-orange-400 whitespace-nowrap">${eur(restaurantWallet)}</td>
+            <td class="py-2.5 px-2 text-right text-amber-400 whitespace-nowrap">${eur(totalDeliveryAll)}</td>
+            <td class="py-2.5 px-2 text-right text-emerald-400 whitespace-nowrap">${eur(totalAppAll)}</td>
+            <td class="py-2.5 px-2.5 text-center text-[9px] text-sky-300 font-bold whitespace-nowrap">${delivered.length}/${orders.length} cerradas</td>
+          </tr>
+        `;
+      }
 
       // 1) VISTA CLIENTE
       const clientWrap = document.getElementById('client-tracker-container');
@@ -1200,12 +1318,12 @@
         `;
       }
 
-      // 2) VISTA ADMIN
+      // 2) VISTA ADMIN (TARJETAS DE ÓRDENES Y CRONÓMETROS)
       const adminList = document.getElementById('admin-orders-list');
       if (orders.length === 0) {
         adminList.innerHTML = `
           <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 text-center text-xs text-slate-400">
-            Aún no hay órdenes registradas. Envía un pedido desde la vista <strong>Cliente</strong> para ver el GPS y el cronómetro aquí al instante.
+            Aún no hay órdenes registradas. Envía un pedido desde la vista <strong>Cliente</strong> para ver la matriz, el GPS y el cronómetro aquí al instante.
           </div>
         `;
       } else {
@@ -1254,7 +1372,7 @@
           <div class="glass-card rounded-2xl p-8 text-center space-y-2">
             <i class="fa-solid fa-utensils text-3xl text-slate-600"></i>
             <p class="text-sm font-extrabold text-white">Sin órdenes entrantes en cocina</p>
-            <p class="text-xs text-slate-400">Al enviarse un pedido, sonará la alerta aquí para dar el ejecútese.</p>
+            <p class="text-xs text-slate-400">Al enviarse un pedido, sonará la alerta aquí con el pago garantizado listo para dar el ejecútese.</p>
           </div>
         `;
       } else {
@@ -1268,6 +1386,13 @@
               <span class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-mono font-black text-xs">
                 ${esc(ord.bkCode || 'BK')}
               </span>
+            </div>
+
+            <div class="flex items-center justify-between bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2 text-[11px]">
+              <span class="text-emerald-300 font-extrabold">
+                <i class="fa-solid fa-shield-check mr-1"></i> Pago confirmado (Pasarela AV)
+              </span>
+              <span class="text-orange-300 font-black">+${eur(ord.foodTotal)}</span>
             </div>
 
             <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
@@ -1433,7 +1558,7 @@
         const db = firebase.firestore();
         state.db = db;
 
-        // 1) Escuchar perfil del conductor (foto + camioneta + placa)
+        // 1) Escuchar perfil del conductor (foto + vehículo + placa)
         db.collection('perfiles_prueba').doc('conductor_principal').onSnapshot((doc) => {
           if (doc.exists) {
             const d = doc.data();
