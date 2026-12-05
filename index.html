@@ -6,6 +6,7 @@
   <title>Aranda Ven — Plataforma en Vivo</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     body {
       background-color: #090d16;
@@ -22,6 +23,25 @@
     }
     .live-alert {
       animation: pulseBorder 2s infinite;
+    }
+    .map-box {
+      height: 240px;
+      width: 100%;
+      border-radius: 1rem;
+      overflow: hidden;
+      border: 1px solid rgba(51, 65, 85, 0.9);
+      z-index: 1;
+    }
+    .custom-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 9999px;
+      font-size: 14px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
     }
   </style>
 </head>
@@ -47,27 +67,17 @@
             </p>
           </div>
         </div>
-        <div id="sound-toggle-wrap">
-          <button onclick="testBeep()" title="Probar sonido de alerta" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1.5 rounded-xl font-bold transition">
-            <i class="fa-solid fa-volume-high text-emerald-400"></i>
-          </button>
-        </div>
+        <button onclick="testBeep()" title="Activar sonido de alerta" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1.5 rounded-xl font-bold transition">
+          <i class="fa-solid fa-volume-high text-emerald-400"></i>
+        </button>
       </div>
 
       <!-- BARRA DE ROLES (Se oculta automáticamente cuando se entra con ?rol=...) -->
       <nav id="role-tabs" class="grid grid-cols-4 gap-1.5 mt-3 bg-slate-950 p-1 rounded-2xl border border-slate-800">
-        <button id="tab-cliente" onclick="switchView('cliente')" class="py-1.5 px-1 rounded-xl text-[11px] font-extrabold transition">
-          Cliente
-        </button>
-        <button id="tab-admin" onclick="switchView('admin')" class="py-1.5 px-1 rounded-xl text-[11px] font-extrabold transition">
-          Admin
-        </button>
-        <button id="tab-conductor" onclick="switchView('conductor')" class="py-1.5 px-1 rounded-xl text-[11px] font-extrabold transition">
-          Chofer
-        </button>
-        <button id="tab-restaurante" onclick="switchView('restaurante')" class="py-1.5 px-1 rounded-xl text-[11px] font-extrabold transition">
-          Cocina
-        </button>
+        <button id="tab-cliente" onclick="switchView('cliente')" class="py-1.5 px-1 rounded-xl text-[11px] font-extrabold transition">Cliente</button>
+        <button id="tab-admin" onclick="switchView('admin')" class="py-1.5 px-1 rounded-xl text-[11px] font-extrabold transition">Admin</button>
+        <button id="tab-conductor" onclick="switchView('conductor')" class="py-1.5 px-1 rounded-xl text-[11px] font-extrabold transition">Chofer</button>
+        <button id="tab-restaurante" onclick="switchView('restaurante')" class="py-1.5 px-1 rounded-xl text-[11px] font-extrabold transition">Cocina</button>
       </nav>
     </header>
 
@@ -75,7 +85,7 @@
     <main class="p-4 space-y-4 flex-1">
 
       <!-- ========================================================= -->
-      <!-- VISTA 1: CLIENTE (SOLO COMPRA Y SEGUIMIENTO)              -->
+      <!-- VISTA 1: CLIENTE (COMPRA, CHOFER ASIGNADO Y MAPA EN VIVO) -->
       <!-- ========================================================= -->
       <section id="view-cliente" class="hidden space-y-4">
         <div class="glass-card rounded-2xl p-4 space-y-4">
@@ -115,7 +125,7 @@
               <label for="customer-name" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">
                 Nombre del Cliente
               </label>
-              <input id="customer-name" type="text" value="Nemesio Santos" placeholder="Ej. Nemesio Santos"
+              <input id="customer-name" type="text" value="Nemesio Santos"
                 class="w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2.5 text-sm font-semibold text-white outline-none" />
             </div>
 
@@ -127,20 +137,23 @@
                 class="w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2.5 text-sm font-semibold text-white outline-none" />
             </div>
 
-            <div class="grid grid-cols-2 gap-2.5">
-              <div>
-                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">
-                  Tarjeta Simulada
-                </label>
-                <input type="text" value="4532 •••• •••• 8810" readonly
-                  class="w-full bg-slate-900/70 border border-slate-800 rounded-xl px-2.5 py-2 text-xs font-mono text-slate-300 outline-none" />
+            <!-- PAGO SIMULADO SEGURO -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400">
+                  <i class="fa-solid fa-credit-card mr-1"></i> Pago Simulado (Sin Débito Real)
+                </span>
+                <span class="text-[9px] font-bold text-slate-400">No uses tarjetas reales</span>
               </div>
-              <div>
-                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">
-                  Liquidación Wise
-                </label>
-                <input id="wise-account" type="text" value="CUENTA-WISE-PRUEBA-LUIS"
-                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-mono text-sky-300 outline-none" />
+              <input id="sim-card-number" type="text" value="4242 4242 4242 4242" placeholder="Tarjeta de prueba"
+                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono text-white outline-none" />
+              <div class="grid grid-cols-3 gap-2">
+                <input id="sim-card-exp" type="text" value="12/28" placeholder="MM/AA"
+                  class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-mono text-slate-200 outline-none" />
+                <input id="sim-card-cvv" type="text" value="123" placeholder="CVV"
+                  class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-mono text-slate-200 outline-none" />
+                <input id="wise-account" type="text" value="CTA-BK-PRUEBA" title="Cuenta destino simulada"
+                  class="bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-[10px] font-mono text-sky-300 outline-none" />
               </div>
             </div>
           </div>
@@ -172,12 +185,28 @@
           </button>
         </div>
 
-        <!-- SEGUIMIENTO EN VIVO DEL PEDIDO PARA EL CLIENTE -->
+        <!-- SEGUIMIENTO EN VIVO DEL PEDIDO + FICHA DEL CHOFER -->
         <div id="client-tracker-container"></div>
+
+        <!-- MAPA EN VIVO PARA EL CLIENTE (CONTENEDOR PERSISTENTE) -->
+        <div id="client-map-card" class="hidden glass-card rounded-2xl p-3.5 space-y-2.5 border-sky-500/30">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-[11px] font-black uppercase tracking-wider text-sky-400">
+              <i class="fa-solid fa-location-crosshairs mr-1"></i> Seguimiento GPS en Vivo
+            </p>
+            <span id="client-eta-badge" class="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-extrabold">
+              Esperando señal GPS...
+            </span>
+          </div>
+          <div id="client-map" class="map-box"></div>
+          <p id="client-gps-footnote" class="text-[10px] text-slate-400 text-center">
+            🍔 Burger King (El Campo) • 🚗 Tu Conductor • 🏠 Fuentespina
+          </p>
+        </div>
       </section>
 
       <!-- ========================================================= -->
-      <!-- VISTA 2: ADMINISTRADOR (CONTROL GIOVANNI)                 -->
+      <!-- VISTA 2: ADMINISTRADOR (CONTROL, MAPA Y CRONÓMETROS)      -->
       <!-- ========================================================= -->
       <section id="view-admin" class="hidden space-y-4">
         <div class="glass-card rounded-2xl p-4 border-emerald-500/30 space-y-4">
@@ -186,7 +215,7 @@
               <p class="text-[11px] font-black uppercase tracking-wider text-emerald-400">
                 <i class="fa-solid fa-shield-halved mr-1"></i> Panel Administrador (Control Giovanni)
               </p>
-              <p class="text-[11px] text-slate-400 mt-0.5">Monitoreo en tiempo real Venezuela ↔ España</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Monitoreo GPS y tiempos reales Venezuela ↔ España</p>
             </div>
             <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-extrabold shrink-0">
               En Vivo
@@ -208,8 +237,24 @@
             </div>
           </div>
 
+          <!-- MAPA DE MONITOREO EN VIVO (ADMIN) -->
+          <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <p id="admin-map-title" class="text-[11px] font-extrabold text-sky-300">
+                <i class="fa-solid fa-map-location-dot mr-1"></i> Mapa de Ruta en Vivo
+              </p>
+              <span id="admin-eta-badge" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 text-[10px] font-bold">
+                Sin ruta activa
+              </span>
+            </div>
+            <div id="admin-map" class="map-box"></div>
+            <p class="text-[10px] text-slate-400 text-center">
+              Toca <strong>"Ver ruta en mapa"</strong> en cualquier orden para inspeccionar su trazado real.
+            </p>
+          </div>
+
           <div class="flex items-center justify-between pt-1">
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Órdenes Registradas</h3>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Órdenes y Cronómetros</h3>
             <button onclick="clearTestOrders()" class="text-[11px] text-rose-400 hover:text-rose-300 font-bold">
               <i class="fa-solid fa-trash-can mr-1"></i> Limpiar pruebas
             </button>
@@ -220,17 +265,17 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- VISTA 3: CONDUCTOR (ANDROID DE LUIS EN ESPAÑA)            -->
+      <!-- VISTA 3: CONDUCTOR (PERFIL, GPS Y DOBLE CANDADO)          -->
       <!-- ========================================================= -->
       <section id="view-conductor" class="hidden space-y-4">
-        <div class="glass-card rounded-2xl p-4 border-sky-500/30">
+        <div class="glass-card rounded-2xl p-4 border-sky-500/30 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div>
               <p class="text-[11px] font-black uppercase tracking-wider text-sky-400">
                 <i class="fa-solid fa-car-side mr-1"></i> Vista Conductor • Aranda de Duero
               </p>
-              <p class="text-xs text-slate-300 mt-1">
-                Recibe alertas de recogida en Burger King (C.C. El Campo) y entrega con PIN en Fuentespina.
+              <p id="driver-gps-status" class="text-xs text-slate-300 mt-1">
+                <i class="fa-solid fa-satellite-dish text-slate-400 mr-1"></i> GPS en espera (se activa al aceptar o pulsar abajo)
               </p>
             </div>
             <div class="bg-amber-500/15 border border-amber-500/40 rounded-xl px-2.5 py-1.5 text-right shrink-0">
@@ -238,13 +283,73 @@
               <p id="driver-wallet-display" class="text-sm font-black text-amber-400">25,00 €</p>
             </div>
           </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-gps-toggle" onclick="toggleGpsTracking()"
+              class="py-2.5 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 font-extrabold text-[11px] transition">
+              <i class="fa-solid fa-location-arrow mr-1"></i> Activar GPS en Vivo
+            </button>
+            <button onclick="toggleDriverProfileBox()"
+              class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-extrabold text-[11px] transition">
+              <i class="fa-solid fa-id-card mr-1 text-amber-400"></i> Mi Perfil y Fotos
+            </button>
+          </div>
+        </div>
+
+        <!-- FICHA / PERFIL DEL CONDUCTOR Y VEHÍCULO -->
+        <div id="driver-profile-box" class="glass-card rounded-2xl p-4 border-amber-500/30 space-y-3">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-black uppercase tracking-wider text-amber-400">
+              <i class="fa-solid fa-camera mr-1"></i> Perfil del Chofer y Vehículo
+            </p>
+            <span id="profile-saved-tag" class="text-[10px] font-bold text-slate-400">Visible al cliente</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <!-- Foto Conductor -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-center space-y-2">
+              <div id="preview-driver-photo" class="w-16 h-16 mx-auto rounded-full bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center text-slate-500">
+                <i class="fa-solid fa-user text-xl"></i>
+              </div>
+              <label class="block cursor-pointer py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-extrabold text-amber-300">
+                <i class="fa-solid fa-camera mr-1"></i> Foto Chofer
+                <input type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event, 'driverPhoto')" />
+              </label>
+            </div>
+            <!-- Foto Vehículo -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-center space-y-2">
+              <div id="preview-vehicle-photo" class="w-full h-16 mx-auto rounded-xl bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center text-slate-500">
+                <i class="fa-solid fa-truck-pickup text-xl"></i>
+              </div>
+              <label class="block cursor-pointer py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-extrabold text-sky-300">
+                <i class="fa-solid fa-camera mr-1"></i> Foto Vehículo
+                <input type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event, 'vehiclePhoto')" />
+              </label>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <input id="prof-name" type="text" placeholder="Nombre del conductor (Ej. Luis Ángel Rozas)" value="Luis Ángel Rozas"
+              class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white outline-none" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="prof-vehicle" type="text" placeholder="Vehículo y color"
+                class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white outline-none" />
+              <input id="prof-plate" type="text" placeholder="Matrícula / Placa"
+                class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-mono uppercase text-amber-300 outline-none" />
+            </div>
+          </div>
+
+          <button id="btn-save-profile" onclick="saveDriverProfile()"
+            class="w-full py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
+            <i class="fa-solid fa-cloud-arrow-up mr-1"></i> Guardar Perfil y Fotos en Vivo
+          </button>
         </div>
 
         <div id="driver-orders-list" class="space-y-3"></div>
       </section>
 
       <!-- ========================================================= -->
-      <!-- VISTA 4: RESTAURANTE (IPHONE DE LUIS EN ESPAÑA)           -->
+      <!-- VISTA 4: RESTAURANTE (IPHONE DE LUIS — ULTRALIVIANA)      -->
       <!-- ========================================================= -->
       <section id="view-restaurante" class="hidden space-y-4">
         <div class="glass-card rounded-2xl p-4 border-emerald-500/30">
@@ -254,11 +359,11 @@
                 <i class="fa-solid fa-store mr-1"></i> Vista Restaurante • Burger King (C.C. El Campo)
               </p>
               <p class="text-xs text-slate-300 mt-1">
-                Recibe la orden entrante para darle el <strong class="text-white">"Ejecútese"</strong> y preparar el combo para el conductor.
+                Recibe la orden, da el <strong class="text-white">"Ejecútese"</strong> y verifica el código de mostrador al entregar al chofer.
               </p>
             </div>
             <span class="px-2.5 py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[10px] font-extrabold text-center shrink-0">
-              Liquidación<br/>Wise
+              Cocina<br/>BK
             </span>
           </div>
         </div>
@@ -269,14 +374,15 @@
     </main>
 
     <footer class="px-4 py-2.5 bg-slate-900/70 border-t border-slate-800 text-center text-[10px] text-slate-500">
-      Aranda Ven • Sincronización en Tiempo Real (Firebase Firestore)
+      Aranda Ven • GPS, Cronómetros y Sincronización en Vivo (Firebase)
     </footer>
   </div>
 
   <!-- TOAST DE NOTIFICACIÓN -->
   <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden max-w-sm w-[92%] bg-emerald-500 text-slate-950 font-extrabold text-xs px-4 py-3 rounded-2xl shadow-2xl text-center"></div>
 
-  <!-- SDK DE FIREBASE (SOLO APP + FIRESTORE) -->
+  <!-- LIBRERÍAS: LEAFLET (MAPA GRATUITO) + FIREBASE -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
@@ -293,6 +399,13 @@
       appId: "1:684532870834:web:1d2a2ca5220018abb5e3ab"
     };
 
+    // Coordenadas de referencia (Aranda de Duero, C.C. El Campo y Fuentespina)
+    const COORDS = {
+      aranda: [41.6704, -3.6892],
+      bk: [41.6822, -3.6942],
+      fuentespina: [41.6326, -3.6974]
+    };
+
     const COMBO_PRICE = 12.50;
     const DELIVERY_FEE = 8.00;
     const APP_FEE = 1.00;
@@ -306,10 +419,29 @@
       db: null,
       connected: false,
       knownOrderIds: new Set(),
-      initialLoadDone: false
+      initialLoadDone: false,
+      selectedAdminOrderId: null,
+      draftInputs: {},
+      driverProfile: {
+        name: 'Luis Ángel Rozas',
+        vehicle: '',
+        plate: '',
+        driverPhoto: '',
+        vehiclePhoto: ''
+      },
+      profileFormLoaded: false,
+      gpsWatchId: null,
+      lastGpsSentMs: 0,
+      lastGpsPoint: null,
+      maps: {
+        cliente: null,
+        admin: null
+      }
     };
 
-    // Utilidades
+    // =========================================================================
+    // UTILIDADES GENERALES Y TIEMPOS
+    // =========================================================================
     function esc(str) {
       return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -323,6 +455,25 @@
       return Number(n || 0).toFixed(2).replace('.', ',') + ' €';
     }
 
+    function fmtDuration(startMs, endMs) {
+      if (!startMs) return '—';
+      const end = endMs || Date.now();
+      const diffSec = Math.max(0, Math.floor((end - startMs) / 1000));
+      const mins = Math.floor(diffSec / 60);
+      const secs = diffSec % 60;
+      if (mins === 0) return `${secs}s`;
+      return `${mins}m ${String(secs).padStart(2, '0')}s`;
+    }
+
+    function haversineKm(lat1, lng1, lat2, lng2) {
+      const toRad = d => d * Math.PI / 180;
+      const R = 6371;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
     function showToast(msg, isError = false) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -331,7 +482,7 @@
       }`;
       el.classList.remove('hidden');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3600);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3800);
     }
 
     function playBeep() {
@@ -358,7 +509,13 @@
       showToast('Sonido de alerta activado');
     }
 
-    // Gestión de vistas / roles
+    function saveDraft(id, val) {
+      state.draftInputs[id] = val;
+    }
+
+    // =========================================================================
+    // VISTAS Y ROLES
+    // =========================================================================
     function switchView(viewName) {
       const valid = ['cliente', 'admin', 'conductor', 'restaurante'];
       if (!valid.includes(viewName)) viewName = 'cliente';
@@ -370,11 +527,9 @@
 
         const tab = document.getElementById('tab-' + v);
         if (tab) {
-          if (v === viewName) {
-            tab.className = 'py-1.5 px-1 rounded-xl text-[11px] font-black bg-amber-400 text-slate-950 shadow transition';
-          } else {
-            tab.className = 'py-1.5 px-1 rounded-xl text-[11px] font-bold text-slate-400 hover:text-white transition';
-          }
+          tab.className = v === viewName
+            ? 'py-1.5 px-1 rounded-xl text-[11px] font-black bg-amber-400 text-slate-950 shadow transition'
+            : 'py-1.5 px-1 rounded-xl text-[11px] font-bold text-slate-400 hover:text-white transition';
         }
       });
 
@@ -385,9 +540,332 @@
         restaurante: 'Restaurante (ES)'
       };
       document.getElementById('role-badge').textContent = labels[viewName] || 'En Vivo';
+
+      if (viewName === 'admin' || viewName === 'cliente') {
+        setTimeout(() => {
+          updateMapForRole(viewName);
+        }, 120);
+      }
     }
 
-    // Cantidad de combos (Vista Cliente)
+    // =========================================================================
+    // PERFIL DEL CONDUCTOR Y COMPRESIÓN DE FOTOS
+    // =========================================================================
+    function toggleDriverProfileBox() {
+      document.getElementById('driver-profile-box').classList.toggle('hidden');
+    }
+
+    function compressImageFile(file, maxW = 320, quality = 0.65) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = () => {
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handlePhotoUpload(evt, field) {
+      const file = evt.target.files && evt.target.files[0];
+      if (!file) return;
+      try {
+        showToast('Procesando foto...');
+        const dataUrl = await compressImageFile(file, 320, 0.68);
+        state.driverProfile[field] = dataUrl;
+        renderProfilePreviews();
+        showToast('Foto lista. Pulsa "Guardar Perfil" para subirla.');
+      } catch (err) {
+        console.error(err);
+        showToast('No se pudo leer la foto seleccionada', true);
+      }
+    }
+
+    function renderProfilePreviews() {
+      const dBox = document.getElementById('preview-driver-photo');
+      const vBox = document.getElementById('preview-vehicle-photo');
+      if (dBox) {
+        dBox.innerHTML = state.driverProfile.driverPhoto
+          ? `<img src="${state.driverProfile.driverPhoto}" alt="Chofer" class="w-full h-full object-cover" />`
+          : '<i class="fa-solid fa-user text-xl"></i>';
+      }
+      if (vBox) {
+        vBox.innerHTML = state.driverProfile.vehiclePhoto
+          ? `<img src="${state.driverProfile.vehiclePhoto}" alt="Vehículo" class="w-full h-full object-cover" />`
+          : '<i class="fa-solid fa-truck-pickup text-xl"></i>';
+      }
+    }
+
+    async function saveDriverProfile() {
+      if (!state.db) {
+        showToast('Esperando conexión con Firebase...', true);
+        return;
+      }
+      const btn = document.getElementById('btn-save-profile');
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+
+      try {
+        const profile = {
+          name: (document.getElementById('prof-name').value || '').trim() || 'Luis Ángel Rozas',
+          vehicle: (document.getElementById('prof-vehicle').value || '').trim() || 'Vehículo Aranda Ven',
+          plate: (document.getElementById('prof-plate').value || '').trim().toUpperCase(),
+          driverPhoto: state.driverProfile.driverPhoto || '',
+          vehiclePhoto: state.driverProfile.vehiclePhoto || '',
+          updatedAtMs: Date.now()
+        };
+        state.driverProfile = profile;
+        await state.db.collection('perfiles_prueba').doc('conductor_principal').set(profile);
+        document.getElementById('profile-saved-tag').textContent = '✓ Guardado en vivo';
+        showToast('¡Perfil y fotos guardados! Ya visibles para el Cliente.');
+      } catch (err) {
+        console.error(err);
+        showToast('Error guardando perfil: ' + (err.message || 'intenta de nuevo'), true);
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+      }
+    }
+
+    // =========================================================================
+    // GPS EN VIVO (ANDROID DEL CONDUCTOR)
+    // =========================================================================
+    function getActiveDriverOrder() {
+      return state.orders.find(o => o.driverStatus && o.driverStatus !== 'entregado');
+    }
+
+    function updateGpsUi(active, text) {
+      const statusEl = document.getElementById('driver-gps-status');
+      const btn = document.getElementById('btn-gps-toggle');
+      if (statusEl) {
+        statusEl.innerHTML = active
+          ? `<span class="text-emerald-400 font-bold"><i class="fa-solid fa-satellite-dish mr-1"></i>${esc(text)}</span>`
+          : `<span class="text-slate-300"><i class="fa-solid fa-satellite-dish text-slate-400 mr-1"></i>${esc(text)}</span>`;
+      }
+      if (btn) {
+        btn.innerHTML = active
+          ? '<i class="fa-solid fa-stop mr-1"></i> Detener GPS'
+          : '<i class="fa-solid fa-location-arrow mr-1"></i> Activar GPS en Vivo';
+        btn.className = active
+          ? 'py-2.5 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-extrabold text-[11px] transition'
+          : 'py-2.5 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 font-extrabold text-[11px] transition';
+      }
+    }
+
+    function startGpsTracking(silent = false) {
+      if (!('geolocation' in navigator)) {
+        if (!silent) showToast('Este navegador no soporta GPS', true);
+        return;
+      }
+      if (state.gpsWatchId !== null) return;
+
+      updateGpsUi(true, 'Buscando señal GPS...');
+      state.gpsWatchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(6));
+          const lng = Number(pos.coords.longitude.toFixed(6));
+          const acc = Math.round(pos.coords.accuracy || 0);
+          const now = Date.now();
+
+          updateGpsUi(true, `GPS Activo • Precisión ±${acc}m`);
+
+          // Enviar a Firebase cada 5s o si se movió más de 15m
+          const movedKm = state.lastGpsPoint
+            ? haversineKm(state.lastGpsPoint.lat, state.lastGpsPoint.lng, lat, lng)
+            : 999;
+
+          if (now - state.lastGpsSentMs < 5000 && movedKm < 0.015) return;
+
+          const activeOrder = getActiveDriverOrder();
+          if (!activeOrder || !state.db) return;
+
+          state.lastGpsSentMs = now;
+          state.lastGpsPoint = { lat, lng };
+
+          try {
+            const points = Array.isArray(activeOrder.routePoints) ? activeOrder.routePoints.slice(-199) : [];
+            const lastPt = points[points.length - 1];
+            const distLast = lastPt ? haversineKm(lastPt.lat, lastPt.lng, lat, lng) : 999;
+            if (distLast >= 0.015) {
+              points.push({ lat, lng });
+            }
+
+            await state.db.collection('ordenes_prueba').doc(activeOrder.id).update({
+              driverLat: lat,
+              driverLng: lng,
+              gpsUpdatedAtMs: now,
+              routePoints: points
+            });
+          } catch (err) {
+            console.error('GPS upload error:', err);
+          }
+        },
+        (err) => {
+          console.warn('GPS error:', err);
+          updateGpsUi(false, 'Permiso GPS pendiente o señal débil');
+          if (!silent) showToast('Activa la ubicación GPS en el navegador para transmitir tu ruta', true);
+          stopGpsTracking(true);
+        },
+        { enableHighAccuracy: true, maximumAge: 4000, timeout: 15000 }
+      );
+    }
+
+    function stopGpsTracking(keepMsg = false) {
+      if (state.gpsWatchId !== null) {
+        navigator.geolocation.clearWatch(state.gpsWatchId);
+        state.gpsWatchId = null;
+      }
+      if (!keepMsg) updateGpsUi(false, 'GPS detenido');
+    }
+
+    function toggleGpsTracking() {
+      if (state.gpsWatchId !== null) {
+        stopGpsTracking();
+        showToast('Transmisión GPS pausada');
+      } else {
+        startGpsTracking(false);
+        showToast('GPS en vivo activado');
+      }
+    }
+
+    // =========================================================================
+    // MAPAS LEAFLET (CLIENTE Y ADMIN)
+    // =========================================================================
+    function makeIcon(emoji, bg) {
+      return L.divIcon({
+        className: '',
+        html: `<div class="custom-pin" style="background:${bg}">${emoji}</div>`,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15]
+      });
+    }
+
+    function ensureMap(role) {
+      if (typeof L === 'undefined') return null;
+      const containerId = role === 'admin' ? 'admin-map' : 'client-map';
+      const el = document.getElementById(containerId);
+      if (!el || el.offsetParent === null) return null;
+
+      if (!state.maps[role]) {
+        const map = L.map(containerId, { zoomControl: true }).setView(COORDS.aranda, 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        const bkMarker = L.marker(COORDS.bk, { icon: makeIcon('🍔', '#f59e0b') })
+          .addTo(map).bindPopup('<strong>Burger King</strong><br/>C.C. El Campo');
+        const destMarker = L.marker(COORDS.fuentespina, { icon: makeIcon('🏠', '#10b981') })
+          .addTo(map).bindPopup('<strong>Destino Entrega</strong><br/>Fuentespina');
+        const driverMarker = L.marker(COORDS.aranda, { icon: makeIcon('🚗', '#0ea5e9') })
+          .addTo(map).bindPopup('<strong>Conductor Aranda Ven</strong>');
+        const routeLine = L.polyline([], { color: '#38bdf8', weight: 4, opacity: 0.9 }).addTo(map);
+
+        state.maps[role] = { map, bkMarker, destMarker, driverMarker, routeLine, fittedOnce: false };
+      } else {
+        state.maps[role].map.invalidateSize();
+      }
+      return state.maps[role];
+    }
+
+    function computeEtaInfo(ord) {
+      if (!ord) return 'Sin pedido activo';
+      if (ord.driverStatus === 'entregado') return 'Entregado ✓';
+      if (typeof ord.driverLat !== 'number' || typeof ord.driverLng !== 'number') {
+        if (ord.driverStatus === 'en_restaurante') return 'Chofer en Burger King';
+        return 'Esperando señal GPS del chofer...';
+      }
+
+      if (ord.driverStatus === 'en_restaurante') {
+        return 'Chofer esperando en Burger King';
+      }
+
+      const target = ord.driverStatus === 'en_ruta_cliente' ? COORDS.fuentespina : COORDS.bk;
+      const speedKmh = ord.driverStatus === 'en_ruta_cliente' ? 45 : 30;
+      const label = ord.driverStatus === 'en_ruta_cliente' ? 'para entrega' : 'a Burger King';
+      const distKm = haversineKm(ord.driverLat, ord.driverLng, target[0], target[1]);
+      const mins = Math.max(1, Math.round((distKm / speedKmh) * 60) + 1);
+      return `A ${distKm.toFixed(1)} km • ~${mins} min ${label}`;
+    }
+
+    function selectAdminMapOrder(orderId) {
+      state.selectedAdminOrderId = orderId;
+      updateMapForRole('admin');
+      showToast(`Mostrando trazado de ${orderId} en el mapa`);
+    }
+
+    function updateMapForRole(role) {
+      if (role !== 'admin' && role !== 'cliente') return;
+      if (state.currentView !== role) return;
+
+      let ord = null;
+      if (role === 'cliente') {
+        ord = state.orders[0] || null;
+        const card = document.getElementById('client-map-card');
+        if (card) card.classList.toggle('hidden', !ord);
+        if (!ord) return;
+      } else {
+        ord = state.orders.find(o => o.id === state.selectedAdminOrderId) || state.orders[0] || null;
+      }
+
+      const mObj = ensureMap(role);
+      if (!mObj) return;
+
+      const etaText = computeEtaInfo(ord);
+      const badgeEl = document.getElementById(role === 'admin' ? 'admin-eta-badge' : 'client-eta-badge');
+      if (badgeEl) badgeEl.textContent = etaText;
+
+      if (role === 'admin') {
+        const titleEl = document.getElementById('admin-map-title');
+        if (titleEl) {
+          titleEl.innerHTML = ord
+            ? `<i class="fa-solid fa-map-location-dot mr-1"></i> Ruta en Vivo: <span class="text-white">${esc(ord.id)}</span>`
+            : '<i class="fa-solid fa-map-location-dot mr-1"></i> Mapa de Ruta en Vivo';
+        }
+      }
+
+      if (!ord) {
+        mObj.routeLine.setLatLngs([]);
+        return;
+      }
+
+      const pts = Array.isArray(ord.routePoints)
+        ? ord.routePoints.filter(p => typeof p.lat === 'number' && typeof p.lng === 'number').map(p => [p.lat, p.lng])
+        : [];
+      mObj.routeLine.setLatLngs(pts);
+
+      if (typeof ord.driverLat === 'number' && typeof ord.driverLng === 'number') {
+        const pos = [ord.driverLat, ord.driverLng];
+        mObj.driverMarker.setLatLng(pos).setOpacity(1);
+        if (!mObj.fittedOnce) {
+          mObj.map.setView(pos, 14);
+          mObj.fittedOnce = true;
+        } else {
+          mObj.map.panTo(pos, { animate: true });
+        }
+      } else {
+        mObj.driverMarker.setLatLng(COORDS.aranda).setOpacity(0.5);
+        if (!mObj.fittedOnce) {
+          mObj.map.fitBounds([COORDS.bk, COORDS.fuentespina], { padding: [26, 26] });
+          mObj.fittedOnce = true;
+        }
+      }
+    }
+
+    // =========================================================================
+    // FLUJO DE ÓRDENES (CLIENTE, RESTAURANTE, CONDUCTOR, ADMIN)
+    // =========================================================================
     function changeQty(delta) {
       state.qty = Math.max(1, Math.min(10, state.qty + delta));
       const foodTotal = state.qty * COMBO_PRICE;
@@ -398,23 +876,25 @@
       document.getElementById('summary-total-price').textContent = eur(grandTotal);
     }
 
-    // Enviar nueva orden a Firestore
     async function placeOrder() {
       if (!state.connected || !state.db) {
         showToast('Esperando conexión con Firebase...', true);
         return;
       }
-
       const btn = document.getElementById('btn-place-order');
       btn.disabled = true;
       btn.classList.add('opacity-60');
 
       try {
-        const customerName = (document.getElementById('customer-name').value || '').trim() || 'Cliente Aranda';
+        const customerName = (document.getElementById('customer-name').value || '').trim() || 'Nemesio Santos';
         const destination = (document.getElementById('customer-destination').value || '').trim() || 'Fuentespina';
-        const wiseAccount = (document.getElementById('wise-account').value || '').trim() || 'CUENTA-WISE-PRUEBA-LUIS';
+        const wiseAccount = (document.getElementById('wise-account').value || '').trim() || 'CTA-BK-PRUEBA';
+        const rawCard = (document.getElementById('sim-card-number').value || '4242').replace(/\s+/g, '');
+        const cardLast4 = rawCard.slice(-4) || '4242';
 
         const orderId = 'ARV-' + Math.floor(100 + Math.random() * 900);
+        const bkCodeNum = String(Math.floor(100 + Math.random() * 900));
+        const bkCode = 'BK-' + bkCodeNum;
         const pin = String(Math.floor(1000 + Math.random() * 9000));
         const foodTotal = state.qty * COMBO_PRICE;
         const total = foodTotal + DELIVERY_FEE + APP_FEE;
@@ -424,22 +904,27 @@
           customerName,
           destination,
           wiseAccount,
+          cardLast4,
           qty: state.qty,
           itemTitle: 'Combo Burger King Prueba',
           foodTotal,
           deliveryFee: DELIVERY_FEE,
           appFee: APP_FEE,
           total,
+          bkCode,
+          bkCodeNum,
           pin,
-          restaurantStatus: 'pendiente', // pendiente -> preparando -> listo
-          driverStatus: 'pendiente',     // pendiente -> en_camino_restaurante -> en_ruta_cliente -> entregado
+          restaurantStatus: 'pendiente', // pendiente -> preparando -> listo -> entregado_chofer
+          driverStatus: 'pendiente',     // pendiente -> en_camino_restaurante -> en_restaurante -> en_ruta_cliente -> entregado
           createdAtMs: Date.now(),
-          createdAtText: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
+          createdAtText: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          routePoints: []
         };
 
         await state.db.collection('ordenes_prueba').doc(orderId).set(order);
+        state.selectedAdminOrderId = orderId;
         playBeep();
-        showToast(`¡Pedido ${orderId} enviado! Tu PIN de entrega es #${pin}`);
+        showToast(`¡Pago simulado aprobado! Pedido ${orderId} enviado. Tu PIN es #${pin}`);
       } catch (err) {
         console.error(err);
         showToast('Error al enviar a Firebase: ' + (err.message || 'revisa tu conexión'), true);
@@ -449,64 +934,118 @@
       }
     }
 
-    // Actualizar estado desde Restaurante
     async function updateRestaurantStatus(orderId, nextStatus) {
       if (!state.db) return;
+      const patch = { restaurantStatus: nextStatus };
+      if (nextStatus === 'preparando') patch.tRestAcceptedMs = Date.now();
+      if (nextStatus === 'listo') patch.tRestReadyMs = Date.now();
+      if (nextStatus === 'entregado_chofer') patch.tRestHandoverMs = Date.now();
+
       try {
-        await state.db.collection('ordenes_prueba').doc(orderId).update({
-          restaurantStatus: nextStatus
-        });
-        showToast(nextStatus === 'preparando' ? `Ejecútese dado a ${orderId}` : `Orden ${orderId} marcada como LISTA`);
+        await state.db.collection('ordenes_prueba').doc(orderId).update(patch);
+        const msgs = {
+          preparando: `Ejecútese dado a ${orderId} — preparando en cocina`,
+          listo: `Orden ${orderId} lista en mostrador para el chofer`,
+          entregado_chofer: `Entrega al conductor registrada para ${orderId}`
+        };
+        showToast(msgs[nextStatus] || 'Estado actualizado');
       } catch (err) {
         console.error(err);
         showToast('Error actualizando estado en cocina', true);
       }
     }
 
-    // Actualizar estado desde Conductor
-    async function updateDriverStatus(orderId, nextStatus) {
+    async function driverAcceptOrder(orderId) {
       if (!state.db) return;
       try {
         await state.db.collection('ordenes_prueba').doc(orderId).update({
-          driverStatus: nextStatus
+          driverStatus: 'en_camino_restaurante',
+          tDriverAcceptedMs: Date.now(),
+          driverInfo: {
+            name: state.driverProfile.name || 'Luis Ángel Rozas',
+            vehicle: state.driverProfile.vehicle || 'Vehículo Aranda Ven',
+            plate: state.driverProfile.plate || ''
+          }
         });
-        showToast(nextStatus === 'en_camino_restaurante'
-          ? `Orden ${orderId} aceptada. Rumbo a Burger King`
-          : `Pedido ${orderId} recogido. En ruta a Fuentespina`);
+        startGpsTracking(true);
+        showToast(`Orden ${orderId} aceptada. Rumbo a Burger King • GPS activado`);
       } catch (err) {
         console.error(err);
-        showToast('Error actualizando estado del conductor', true);
+        showToast('Error aceptando orden', true);
       }
     }
 
-    // Validar PIN y cerrar entrega (Conductor)
+    async function driverArrivedBk(orderId) {
+      if (!state.db) return;
+      try {
+        await state.db.collection('ordenes_prueba').doc(orderId).update({
+          driverStatus: 'en_restaurante',
+          tDriverArrivedBkMs: Date.now()
+        });
+        showToast(`Llegada a Burger King registrada (${orderId}). Cronometrando espera.`);
+      } catch (err) {
+        console.error(err);
+        showToast('Error registrando llegada a Burger King', true);
+      }
+    }
+
+    async function confirmPickupCode(orderId) {
+      const ord = state.orders.find(o => o.id === orderId);
+      if (!ord || !state.db) return;
+
+      const inputId = 'bkcode-input-' + orderId;
+      const inputEl = document.getElementById(inputId);
+      const rawVal = ((inputEl ? inputEl.value : state.draftInputs[inputId]) || '').trim().toUpperCase().replace('BK-', '');
+
+      if (ord.bkCodeNum && rawVal !== String(ord.bkCodeNum)) {
+        showToast(`Código incorrecto. Confirma los 3 dígitos de mostrador (${ord.bkCode}).`, true);
+        return;
+      }
+
+      try {
+        await state.db.collection('ordenes_prueba').doc(orderId).update({
+          driverStatus: 'en_ruta_cliente',
+          restaurantStatus: 'entregado_chofer',
+          tDriverPickedUpMs: Date.now()
+        });
+        delete state.draftInputs[inputId];
+        startGpsTracking(true);
+        playBeep();
+        showToast(`¡Retiro validado (${ord.bkCode})! En ruta hacia Fuentespina.`);
+      } catch (err) {
+        console.error(err);
+        showToast('Error validando retiro en restaurante', true);
+      }
+    }
+
     async function confirmDeliveryPin(orderId) {
       const ord = state.orders.find(o => o.id === orderId);
       if (!ord || !state.db) return;
 
-      const input = document.getElementById('pin-input-' + orderId);
-      const entered = (input ? input.value : '').trim();
+      const inputId = 'pin-input-' + orderId;
+      const inputEl = document.getElementById(inputId);
+      const entered = ((inputEl ? inputEl.value : state.draftInputs[inputId]) || '').trim();
 
       if (entered !== String(ord.pin)) {
-        showToast('PIN incorrecto. Pídele el código de 4 dígitos al cliente.', true);
+        showToast('PIN incorrecto. Pídele el código secreto de 4 dígitos al cliente.', true);
         return;
       }
 
       try {
         await state.db.collection('ordenes_prueba').doc(orderId).update({
           driverStatus: 'entregado',
-          restaurantStatus: 'listo',
-          deliveredAtMs: Date.now()
+          restaurantStatus: 'entregado_chofer',
+          tDeliveredMs: Date.now()
         });
+        delete state.draftInputs[inputId];
         playBeep();
-        showToast(`¡Entrega ${orderId} completada! +${eur(ord.deliveryFee)} en tu billetera`);
+        showToast(`¡Entrega ${orderId} completada! +${eur(ord.deliveryFee)} acreditados`);
       } catch (err) {
         console.error(err);
         showToast('Error al confirmar la entrega', true);
       }
     }
 
-    // Limpiar órdenes de prueba (solo desde Admin)
     async function clearTestOrders() {
       if (!state.db || !state.orders.length) return;
       if (!confirm('¿Borrar todas las órdenes de prueba de Firebase para empezar en cero?')) return;
@@ -516,6 +1055,7 @@
           batch.delete(state.db.collection('ordenes_prueba').doc(ord.id));
         });
         await batch.commit();
+        state.selectedAdminOrderId = null;
         showToast('Órdenes de prueba limpiadas');
       } catch (err) {
         console.error(err);
@@ -523,34 +1063,104 @@
       }
     }
 
-    // Etiquetas legibles de estado
+    // =========================================================================
+    // ETIQUETAS Y RENDERIZADO
+    // =========================================================================
     function restBadge(st) {
       if (st === 'preparando') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">En preparación</span>';
-      if (st === 'listo') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Listo para chofer</span>';
+      if (st === 'listo') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Listo en mostrador</span>';
+      if (st === 'entregado_chofer') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">Entregado al chofer</span>';
       return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-800 text-slate-300 border border-slate-700">Esperando cocina</span>';
     }
 
     function driverBadge(st) {
       if (st === 'en_camino_restaurante') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">Chofer hacia BK</span>';
-      if (st === 'en_ruta_cliente') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">En camino a entrega</span>';
+      if (st === 'en_restaurante') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">Chofer en BK</span>';
+      if (st === 'en_ruta_cliente') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">En ruta a Fuentespina</span>';
       if (st === 'entregado') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Entregado ✓</span>';
       return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-800 text-slate-300 border border-slate-700">Buscando chofer</span>';
     }
 
-    // Renderizado general de las 4 vistas
+    function renderDriverCardForClient(ord) {
+      if (!ord || ord.driverStatus === 'pendiente') return '';
+      const prof = state.driverProfile;
+      const name = (ord.driverInfo && ord.driverInfo.name) || prof.name || 'Conductor Aranda Ven';
+      const vehicle = (ord.driverInfo && ord.driverInfo.vehicle) || prof.vehicle || 'Vehículo asignado';
+      const plate = (ord.driverInfo && ord.driverInfo.plate) || prof.plate || '';
+
+      return `
+        <div class="bg-slate-900/90 border border-sky-500/30 rounded-xl p-3 space-y-2.5">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-sky-400">
+            <i class="fa-solid fa-id-badge mr-1"></i> Tu Conductor Asignado
+          </p>
+          <div class="flex items-center gap-3">
+            <div class="w-14 h-14 rounded-full bg-slate-800 border-2 border-sky-400 overflow-hidden shrink-0 flex items-center justify-center text-slate-400">
+              ${prof.driverPhoto
+                ? `<img src="${prof.driverPhoto}" alt="Conductor" class="w-full h-full object-cover" />`
+                : '<i class="fa-solid fa-user text-xl"></i>'}
+            </div>
+            <div class="flex-1 min-w-0 text-xs">
+              <p class="font-black text-white text-sm truncate">${esc(name)}</p>
+              <p class="text-slate-300 truncate">${esc(vehicle)}</p>
+              ${plate ? `<span class="inline-block mt-1 px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-mono font-black text-[11px]">${esc(plate)}</span>` : ''}
+            </div>
+            ${prof.vehiclePhoto ? `
+              <div class="w-16 h-14 rounded-xl bg-slate-800 border border-slate-700 overflow-hidden shrink-0">
+                <img src="${prof.vehiclePhoto}" alt="Vehículo" class="w-full h-full object-cover" />
+              </div>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderTimingsBlock(ord) {
+      const totalHtml = ord.tDeliveredMs
+        ? `<span class="text-emerald-400 font-black">${fmtDuration(ord.createdAtMs, ord.tDeliveredMs)}</span>`
+        : `<span class="text-amber-300 font-black" data-live-start="${ord.createdAtMs}">${fmtDuration(ord.createdAtMs)}</span>`;
+
+      return `
+        <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-2.5 text-[11px] space-y-1">
+          <div class="flex justify-between text-slate-400">
+            <span>1. Reacción chofer:</span>
+            <span class="font-mono text-white">${fmtDuration(ord.createdAtMs, ord.tDriverAcceptedMs)}</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>2. Aranda → Burger King:</span>
+            <span class="font-mono text-white">${fmtDuration(ord.tDriverAcceptedMs, ord.tDriverArrivedBkMs)}</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>3. Espera en cocina BK:</span>
+            <span class="font-mono text-white">${fmtDuration(ord.tDriverArrivedBkMs, ord.tDriverPickedUpMs)}</span>
+          </div>
+          <div class="flex justify-between text-slate-400">
+            <span>4. BK → Fuentespina:</span>
+            <span class="font-mono text-white">${fmtDuration(ord.tDriverPickedUpMs, ord.tDeliveredMs)}</span>
+          </div>
+          <div class="flex justify-between border-t border-slate-800 pt-1 mt-1">
+            <span class="font-extrabold text-slate-200">Total puerta a puerta:</span>
+            ${totalHtml}
+          </div>
+        </div>
+      `;
+    }
+
     function renderAll() {
+      // Preservar foco si el conductor está escribiendo un PIN o código BK
+      const activeEl = document.activeElement;
+      const focusedId = activeEl && activeEl.tagName === 'INPUT' ? activeEl.id : null;
+      const selStart = focusedId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
+
       const orders = state.orders;
       const delivered = orders.filter(o => o.driverStatus === 'entregado');
       const totalProfit = delivered.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
       const driverWallet = BASE_WALLET + delivered.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
 
-      // KPIs Admin y Chofer
       document.getElementById('admin-profit').textContent = eur(totalProfit);
       document.getElementById('admin-wallet').textContent = eur(driverWallet);
       document.getElementById('admin-orders-count').textContent = String(orders.length);
       document.getElementById('driver-wallet-display').textContent = eur(driverWallet);
 
-      // 1) VISTA CLIENTE: Seguimiento del pedido más reciente
+      // 1) VISTA CLIENTE
       const clientWrap = document.getElementById('client-tracker-container');
       if (orders.length === 0) {
         clientWrap.innerHTML = '';
@@ -574,15 +1184,17 @@
               <span class="text-slate-400"><i class="fa-solid fa-location-dot text-amber-400 mr-1"></i>${esc(latest.destination)}</span>
             </p>
 
-            <div class="flex flex-wrap gap-2 pt-1">
+            <div class="flex flex-wrap gap-2">
               ${restBadge(latest.restaurantStatus)}
               ${driverBadge(latest.driverStatus)}
             </div>
 
+            ${renderDriverCardForClient(latest)}
+
             <p class="text-[11px] text-slate-400 bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
               ${latest.driverStatus === 'entregado'
-                ? '<i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> ¡Pedido entregado exitosamente! Gracias por usar Aranda Ven.'
-                : '<i class="fa-solid fa-key text-amber-400 mr-1"></i> Entrega este PIN de 4 dígitos al conductor cuando llegue a tu puerta.'}
+                ? `<i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> ¡Entregado en <strong class="text-emerald-300">${fmtDuration(latest.createdAtMs, latest.tDeliveredMs)}</strong>! Gracias por usar Aranda Ven.`
+                : '<i class="fa-solid fa-key text-amber-400 mr-1"></i> Dicta tu PIN de 4 dígitos al conductor al recibir tu pedido.'}
             </p>
           </div>
         `;
@@ -593,33 +1205,46 @@
       if (orders.length === 0) {
         adminList.innerHTML = `
           <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 text-center text-xs text-slate-400">
-            Aún no hay órdenes en esta sesión. Envía un pedido desde la vista <strong>Cliente</strong> para verlo aquí al instante.
+            Aún no hay órdenes registradas. Envía un pedido desde la vista <strong>Cliente</strong> para ver el GPS y el cronómetro aquí al instante.
           </div>
         `;
       } else {
-        adminList.innerHTML = orders.map(ord => `
-          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="font-black text-sm text-white">${esc(ord.id)}</span>
-                <span class="text-[10px] font-mono text-slate-400">${esc(ord.createdAtText)}</span>
+        adminList.innerHTML = orders.map(ord => {
+          const isSelected = (state.selectedAdminOrderId || orders[0].id) === ord.id;
+          const ptsCount = Array.isArray(ord.routePoints) ? ord.routePoints.length : 0;
+          return `
+            <div class="bg-slate-900/90 border ${isSelected ? 'border-sky-400/70' : 'border-slate-800'} rounded-2xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="font-black text-sm text-white">${esc(ord.id)}</span>
+                  <span class="text-[10px] font-mono text-slate-400 ml-1.5">${esc(ord.createdAtText)}</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[10px] font-black">${esc(ord.bkCode || 'BK')}</span>
+                  <span class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-black">PIN #${esc(ord.pin)}</span>
+                </div>
               </div>
-              <span class="px-2 py-0.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-black">
-                PIN #${esc(ord.pin)}
-              </span>
+
+              <div class="text-xs text-slate-300 space-y-0.5">
+                <p><span class="text-slate-400">Cliente:</span> <strong class="text-white">${esc(ord.customerName)}</strong></p>
+                <p><span class="text-slate-400">Destino:</span> ${esc(ord.destination)}</p>
+                <p><span class="text-slate-400">Pago sim.:</span> •••• ${esc(ord.cardLast4 || '4242')} → <span class="font-mono text-sky-300">${esc(ord.wiseAccount)}</span> • <strong class="text-amber-400">${eur(ord.total)}</strong></p>
+              </div>
+
+              <div class="flex flex-wrap gap-1.5">
+                ${restBadge(ord.restaurantStatus)}
+                ${driverBadge(ord.driverStatus)}
+              </div>
+
+              ${renderTimingsBlock(ord)}
+
+              <button onclick="selectAdminMapOrder('${esc(ord.id)}')"
+                class="w-full py-2 rounded-xl ${isSelected ? 'bg-sky-500/25 text-sky-200 border-sky-400/50' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'} border text-[11px] font-extrabold transition">
+                <i class="fa-solid fa-route mr-1"></i> ${isSelected ? 'Viendo esta ruta en mapa' : 'Ver ruta en mapa'} (${ptsCount} pts GPS)
+              </button>
             </div>
-            <div class="text-xs text-slate-300 space-y-0.5">
-              <p><span class="text-slate-400">Cliente:</span> <strong class="text-white">${esc(ord.customerName)}</strong></p>
-              <p><span class="text-slate-400">Destino:</span> ${esc(ord.destination)}</p>
-              <p><span class="text-slate-400">Detalle:</span> ${ord.qty} × Combo BK • Total <strong class="text-amber-400">${eur(ord.total)}</strong></p>
-              <p class="text-[11px] font-mono text-sky-300">Wise: ${esc(ord.wiseAccount)}</p>
-            </div>
-            <div class="flex flex-wrap gap-1.5 pt-1">
-              ${restBadge(ord.restaurantStatus)}
-              ${driverBadge(ord.driverStatus)}
-            </div>
-          </div>
-        `).join('');
+          `;
+        }).join('');
       }
 
       // 3) VISTA RESTAURANTE (BURGER KING)
@@ -629,27 +1254,30 @@
           <div class="glass-card rounded-2xl p-8 text-center space-y-2">
             <i class="fa-solid fa-utensils text-3xl text-slate-600"></i>
             <p class="text-sm font-extrabold text-white">Sin órdenes entrantes en cocina</p>
-            <p class="text-xs text-slate-400">
-              Al enviarse un pedido, llegará aquí al instante la notificación para dar el ejecútese a la preparación.
-            </p>
+            <p class="text-xs text-slate-400">Al enviarse un pedido, sonará la alerta aquí para dar el ejecútese.</p>
           </div>
         `;
       } else {
         restList.innerHTML = orders.map(ord => `
           <div class="glass-card rounded-2xl p-4 space-y-3 ${ord.restaurantStatus === 'pendiente' ? 'live-alert' : ''}">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <div>
                 <span class="text-base font-black text-white">${esc(ord.id)}</span>
                 <span class="text-[11px] text-slate-400 ml-2">${esc(ord.createdAtText)}</span>
               </div>
-              ${restBadge(ord.restaurantStatus)}
+              <span class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-mono font-black text-xs">
+                ${esc(ord.bkCode || 'BK')}
+              </span>
             </div>
 
             <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
               <p><span class="text-slate-400">Cliente:</span> <strong class="text-amber-300 text-sm">${esc(ord.customerName)}</strong></p>
               <p><span class="text-slate-400">Orden:</span> <strong class="text-white">${ord.qty} × ${esc(ord.itemTitle)}</strong> (${eur(ord.foodTotal)})</p>
               <p><span class="text-slate-400">Destino:</span> ${esc(ord.destination)}</p>
-              <p class="text-[11px] font-mono text-sky-300">Liquidación: ${esc(ord.wiseAccount)}</p>
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                ${restBadge(ord.restaurantStatus)}
+                ${driverBadge(ord.driverStatus)}
+              </div>
             </div>
 
             ${ord.restaurantStatus === 'pendiente' ? `
@@ -662,9 +1290,14 @@
                 class="w-full py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
                 <i class="fa-solid fa-bag-shopping mr-1.5"></i> Marcar "Listo para Chofer"
               </button>
+            ` : ord.restaurantStatus === 'listo' ? `
+              <button onclick="updateRestaurantStatus('${esc(ord.id)}', 'entregado_chofer')"
+                class="w-full py-3 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
+                <i class="fa-solid fa-handshake mr-1.5"></i> Confirmar Entregado al Chofer (${esc(ord.bkCode || 'BK')})
+              </button>
             ` : `
               <div class="py-2 px-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-extrabold text-center">
-                <i class="fa-solid fa-check-double mr-1"></i> Pedido listo en mostrador
+                <i class="fa-solid fa-check-double mr-1"></i> Bolsa entregada al conductor
               </div>
             `}
           </div>
@@ -678,70 +1311,119 @@
           <div class="glass-card rounded-2xl p-8 text-center space-y-2">
             <i class="fa-solid fa-route text-3xl text-slate-600"></i>
             <p class="text-sm font-extrabold text-white">Esperando órdenes en Aranda de Duero</p>
-            <p class="text-xs text-slate-400">
-              Cuando un cliente haga un pedido, aparecerá aquí tu alerta de recogida en Burger King.
-            </p>
+            <p class="text-xs text-slate-400">Cuando entre un pedido, aparecerá aquí tu alerta de recogida en Burger King.</p>
           </div>
         `;
       } else {
-        driverList.innerHTML = orders.map(ord => `
-          <div class="glass-card rounded-2xl p-4 space-y-3 ${ord.driverStatus === 'pendiente' ? 'live-alert' : ''}">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <span class="text-base font-black text-white">${esc(ord.id)}</span>
-                <span class="text-[11px] text-slate-400 ml-2">${esc(ord.createdAtText)}</span>
+        driverList.innerHTML = orders.map(ord => {
+          const bkInId = 'bkcode-input-' + ord.id;
+          const pinInId = 'pin-input-' + ord.id;
+          return `
+            <div class="glass-card rounded-2xl p-4 space-y-3 ${ord.driverStatus === 'pendiente' ? 'live-alert' : ''}">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-base font-black text-white">${esc(ord.id)}</span>
+                  <span class="text-[11px] text-slate-400 ml-2">${esc(ord.createdAtText)}</span>
+                </div>
+                <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-black">
+                  +${eur(ord.deliveryFee)} envío
+                </span>
               </div>
-              <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-black">
-                +${eur(ord.deliveryFee)} envío
-              </span>
-            </div>
 
-            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-xs space-y-1.5">
-              <p><span class="text-slate-400">Recoger en:</span> <strong class="text-white">Burger King • C.C. El Campo</strong></p>
-              <p><span class="text-slate-400">Entregar a:</span> <strong class="text-amber-300">${esc(ord.customerName)}</strong></p>
-              <p><span class="text-slate-400">Destino:</span> <strong class="text-white">${esc(ord.destination)}</strong></p>
-              <p><span class="text-slate-400">Pedido:</span> ${ord.qty} × ${esc(ord.itemTitle)}</p>
-              <div class="flex flex-wrap gap-1.5 pt-1">
-                ${restBadge(ord.restaurantStatus)}
-                ${driverBadge(ord.driverStatus)}
-              </div>
-            </div>
-
-            ${ord.driverStatus === 'pendiente' ? `
-              <button onclick="updateDriverStatus('${esc(ord.id)}', 'en_camino_restaurante')"
-                class="w-full py-3 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
-                <i class="fa-solid fa-car mr-1.5"></i> Aceptar e Ir a Burger King
-              </button>
-            ` : ord.driverStatus === 'en_camino_restaurante' ? `
-              <button onclick="updateDriverStatus('${esc(ord.id)}', 'en_ruta_cliente')"
-                class="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
-                <i class="fa-solid fa-box-open mr-1.5"></i> Pedido Recogido — En Ruta a Fuentespina
-              </button>
-            ` : ord.driverStatus === 'en_ruta_cliente' ? `
-              <div class="space-y-2">
-                <label class="block text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                  Ingresa el PIN de 4 dígitos del cliente para entregar:
-                </label>
-                <div class="flex gap-2">
-                  <input id="pin-input-${esc(ord.id)}" type="tel" maxlength="4" placeholder="Ej. 4829"
-                    class="w-28 bg-slate-900 border border-amber-400/60 rounded-xl px-3 py-2.5 text-center font-mono font-black text-base text-white tracking-widest outline-none" />
-                  <button onclick="confirmDeliveryPin('${esc(ord.id)}')"
-                    class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
-                    <i class="fa-solid fa-check-circle mr-1"></i> Validar y Entregar
-                  </button>
+              <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-xs space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <p><span class="text-slate-400">Recoger en:</span> <strong class="text-white">Burger King (El Campo)</strong></p>
+                  <span class="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-mono font-black text-[11px]">${esc(ord.bkCode || 'BK')}</span>
+                </div>
+                <p><span class="text-slate-400">Entregar a:</span> <strong class="text-amber-300">${esc(ord.customerName)}</strong></p>
+                <p><span class="text-slate-400">Destino:</span> <strong class="text-white">${esc(ord.destination)}</strong></p>
+                <p><span class="text-slate-400">Pedido:</span> ${ord.qty} × ${esc(ord.itemTitle)}</p>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  ${restBadge(ord.restaurantStatus)}
+                  ${driverBadge(ord.driverStatus)}
                 </div>
               </div>
-            ` : `
-              <div class="py-2 px-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-extrabold text-center">
-                <i class="fa-solid fa-circle-check mr-1"></i> Entrega finalizada • Envío acreditado
-              </div>
-            `}
-          </div>
-        `).join('');
+
+              ${ord.driverStatus === 'pendiente' ? `
+                <button onclick="driverAcceptOrder('${esc(ord.id)}')"
+                  class="w-full py-3 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
+                  <i class="fa-solid fa-car mr-1.5"></i> 1. Aceptar e Ir a Burger King
+                </button>
+              ` : ord.driverStatus === 'en_camino_restaurante' ? `
+                <button onclick="driverArrivedBk('${esc(ord.id)}')"
+                  class="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
+                  <i class="fa-solid fa-store mr-1.5"></i> 2. Llegué a Burger King
+                </button>
+              ` : ord.driverStatus === 'en_restaurante' ? `
+                <div class="space-y-2">
+                  <label class="block text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+                    Candado 1 • Ingresa los 3 dígitos del código de mostrador (${esc(ord.bkCode || 'BK')}):
+                  </label>
+                  <div class="flex gap-2">
+                    <input id="${esc(bkInId)}" type="tel" maxlength="3" placeholder="${esc(ord.bkCodeNum || '123')}"
+                      value="${esc(state.draftInputs[bkInId] || '')}"
+                      oninput="saveDraft('${esc(bkInId)}', this.value)"
+                      class="w-24 bg-slate-900 border border-amber-400/60 rounded-xl px-3 py-2.5 text-center font-mono font-black text-base text-white tracking-widest outline-none" />
+                    <button onclick="confirmPickupCode('${esc(ord.id)}')"
+                      class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-400 hover:bg-indigo-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
+                      <i class="fa-solid fa-box-open mr-1"></i> 3. Retirado → Ir a Fuentespina
+                    </button>
+                  </div>
+                </div>
+              ` : ord.driverStatus === 'en_ruta_cliente' ? `
+                <div class="space-y-2">
+                  <label class="block text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
+                    Candado 2 • Ingresa el PIN secreto de 4 dígitos del cliente:
+                  </label>
+                  <div class="flex gap-2">
+                    <input id="${esc(pinInId)}" type="tel" maxlength="4" placeholder="PIN 4 díg."
+                      value="${esc(state.draftInputs[pinInId] || '')}"
+                      oninput="saveDraft('${esc(pinInId)}', this.value)"
+                      class="w-28 bg-slate-900 border border-emerald-400/60 rounded-xl px-3 py-2.5 text-center font-mono font-black text-base text-white tracking-widest outline-none" />
+                    <button onclick="confirmDeliveryPin('${esc(ord.id)}')"
+                      class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
+                      <i class="fa-solid fa-check-circle mr-1"></i> 4. Validar y Entregar
+                    </button>
+                  </div>
+                </div>
+              ` : `
+                <div class="py-2.5 px-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-extrabold text-center">
+                  <i class="fa-solid fa-circle-check mr-1"></i> Entregado en ${fmtDuration(ord.createdAtMs, ord.tDeliveredMs)} • Envío acreditado
+                </div>
+              `}
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Restaurar foco si el usuario estaba escribiendo
+      if (focusedId) {
+        const restored = document.getElementById(focusedId);
+        if (restored) {
+          restored.focus();
+          if (selStart !== null) {
+            try { restored.setSelectionRange(selStart, selStart); } catch (e) {}
+          }
+        }
+      }
+
+      // Actualizar mapa de la vista activa
+      if (state.currentView === 'cliente' || state.currentView === 'admin') {
+        updateMapForRole(state.currentView);
       }
     }
 
-    // Inicialización automática de Firebase Firestore
+    // Reloj ligero para cronómetros activos en pantalla
+    setInterval(() => {
+      document.querySelectorAll('[data-live-start]').forEach(el => {
+        const start = Number(el.getAttribute('data-live-start'));
+        if (start) el.textContent = fmtDuration(start);
+      });
+    }, 1000);
+
+    // =========================================================================
+    // CONEXIÓN AUTOMÁTICA A FIREBASE FIRESTORE
+    // =========================================================================
     function initFirebase() {
       const statusEl = document.getElementById('sync-status-label');
       try {
@@ -751,6 +1433,32 @@
         const db = firebase.firestore();
         state.db = db;
 
+        // 1) Escuchar perfil del conductor (foto + camioneta + placa)
+        db.collection('perfiles_prueba').doc('conductor_principal').onSnapshot((doc) => {
+          if (doc.exists) {
+            const d = doc.data();
+            state.driverProfile = {
+              name: d.name || 'Luis Ángel Rozas',
+              vehicle: d.vehicle || '',
+              plate: d.plate || '',
+              driverPhoto: d.driverPhoto || '',
+              vehiclePhoto: d.vehiclePhoto || ''
+            };
+            if (!state.profileFormLoaded) {
+              const nEl = document.getElementById('prof-name');
+              const vEl = document.getElementById('prof-vehicle');
+              const pEl = document.getElementById('prof-plate');
+              if (nEl) nEl.value = state.driverProfile.name;
+              if (vEl) vEl.value = state.driverProfile.vehicle;
+              if (pEl) pEl.value = state.driverProfile.plate;
+              state.profileFormLoaded = true;
+            }
+            renderProfilePreviews();
+            renderAll();
+          }
+        });
+
+        // 2) Escuchar órdenes en vivo
         db.collection('ordenes_prueba').onSnapshot(
           (snapshot) => {
             state.connected = true;
@@ -780,7 +1488,7 @@
             state.initialLoadDone = true;
           },
           (err) => {
-            console.error('Firestore snapshot error:', err);
+            console.error('Firestore error:', err);
             statusEl.innerHTML = `<span class="text-rose-400 font-bold">● Error Firebase: ${esc(err.code || 'conexión')}</span>`;
             showToast('Error de conexión con Firebase: ' + (err.message || err.code), true);
           }
@@ -791,7 +1499,9 @@
       }
     }
 
-    // Arranque según parámetro ?rol=
+    // =========================================================================
+    // ARRANQUE SEGÚN PARÁMETRO ?rol=
+    // =========================================================================
     (function bootstrap() {
       const params = new URLSearchParams(window.location.search);
       const rol = (params.get('rol') || '').toLowerCase();
@@ -805,6 +1515,7 @@
       }
 
       changeQty(0);
+      renderProfilePreviews();
       renderAll();
       initFirebase();
     })();
