@@ -43,6 +43,10 @@
       border: 2px solid #ffffff;
       box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
     }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85);
+      cursor: pointer;
+    }
   </style>
 </head>
 <body class="min-h-screen flex justify-center py-3 px-2 sm:py-5">
@@ -206,7 +210,7 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- VISTA 2: ADMINISTRADOR (CONTROL, MATRIZ, MAPA Y TIEMPOS)  -->
+      <!-- VISTA 2: ADMINISTRADOR (FILTRO FECHAS, MATRIZ Y MAPA)     -->
       <!-- ========================================================= -->
       <section id="view-admin" class="hidden space-y-4">
         <div class="glass-card rounded-2xl p-4 border-emerald-500/30 space-y-4">
@@ -215,14 +219,55 @@
               <p class="text-[11px] font-black uppercase tracking-wider text-emerald-400">
                 <i class="fa-solid fa-shield-halved mr-1"></i> Panel Administrador (Control Giovanni)
               </p>
-              <p class="text-[11px] text-slate-400 mt-0.5">Split contable, monitoreo GPS y tiempos reales Venezuela ↔ España</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Split contable, reportes por fecha, GPS y tiempos reales Venezuela ↔ España</p>
             </div>
             <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-extrabold shrink-0">
               En Vivo
             </span>
           </div>
 
-          <!-- 4 BILLETERAS / SALDOS EN VIVO -->
+          <!-- FILTRO DE RANGO DE FECHAS (DESDE / HASTA + EXPORTAR CSV) -->
+          <div class="bg-slate-900/90 border border-sky-500/30 rounded-2xl p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-[10px] font-black uppercase tracking-wider text-sky-300">
+                <i class="fa-solid fa-calendar-days mr-1"></i> Período de Consulta
+              </p>
+              <span id="admin-range-label" class="text-[10px] font-bold text-amber-300">
+                Mostrando: Hoy
+              </span>
+            </div>
+
+            <!-- Botones rápidos -->
+            <div class="flex flex-wrap gap-1.5">
+              <button id="preset-hoy" onclick="applyDatePreset('hoy')" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition">Hoy</button>
+              <button id="preset-ayer" onclick="applyDatePreset('ayer')" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition">Ayer</button>
+              <button id="preset-7d" onclick="applyDatePreset('7d')" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition">7 días</button>
+              <button id="preset-15d" onclick="applyDatePreset('15d')" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition">15 días</button>
+              <button id="preset-mes" onclick="applyDatePreset('mes')" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition">Este mes</button>
+              <button id="preset-todo" onclick="applyDatePreset('todo')" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition">Todo</button>
+            </div>
+
+            <!-- Calendarios Desde / Hasta + Exportar -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+              <div>
+                <label for="filter-date-from" class="block text-[9px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Desde</label>
+                <input id="filter-date-from" type="date" onchange="onCustomDateChange()"
+                  class="w-full bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white outline-none" />
+              </div>
+              <div>
+                <label for="filter-date-to" class="block text-[9px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Hasta</label>
+                <input id="filter-date-to" type="date" onchange="onCustomDateChange()"
+                  class="w-full bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white outline-none" />
+              </div>
+              <button onclick="exportAdminCsv()"
+                class="w-full py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-extrabold text-[11px] transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-file-excel"></i>
+                <span>Exportar Excel (CSV)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 BILLETERAS / SALDOS DEL PERÍODO -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-center">
               <p class="text-[9px] font-extrabold uppercase text-slate-400">Total Recaudado</p>
@@ -235,9 +280,9 @@
               <p class="text-[9px] font-bold text-slate-400 mt-0.5">Pago garantizado</p>
             </div>
             <div class="bg-slate-900/90 border border-amber-500/30 rounded-xl p-2.5 text-center">
-              <p class="text-[9px] font-extrabold uppercase text-amber-300">Billetera Chofer</p>
-              <p id="admin-wallet" class="text-base font-black text-amber-400 mt-1">25,00 €</p>
-              <p id="admin-wallet-pending" class="text-[9px] font-bold text-slate-400 mt-0.5">Base 25,00 €</p>
+              <p class="text-[9px] font-extrabold uppercase text-amber-300">Envíos Chofer</p>
+              <p id="admin-wallet" class="text-base font-black text-amber-400 mt-1">0,00 €</p>
+              <p id="admin-wallet-pending" class="text-[9px] font-bold text-slate-400 mt-0.5">Billetera: 25,00 €</p>
             </div>
             <div class="bg-slate-900/90 border border-emerald-500/30 rounded-xl p-2.5 text-center">
               <p class="text-[9px] font-extrabold uppercase text-emerald-300">Ganancia App</p>
@@ -258,10 +303,10 @@
             </div>
 
             <div class="overflow-x-auto rounded-xl border border-slate-800">
-              <table class="w-full text-left border-collapse text-[11px] min-w-[480px]">
+              <table class="w-full text-left border-collapse text-[11px] min-w-[500px]">
                 <thead>
                   <tr class="bg-slate-950 text-slate-400 uppercase text-[9px] tracking-wider border-b border-slate-800">
-                    <th class="py-2 px-2.5 font-extrabold">Orden</th>
+                    <th class="py-2 px-2.5 font-extrabold">Orden / Fecha</th>
                     <th class="py-2 px-2 font-extrabold text-right">Total Cliente</th>
                     <th class="py-2 px-2 font-extrabold text-right text-orange-300">Restaurante</th>
                     <th class="py-2 px-2 font-extrabold text-right text-amber-300">Chofer</th>
@@ -272,7 +317,7 @@
                 <tbody id="admin-matrix-body" class="divide-y divide-slate-800/80 bg-slate-900/60">
                   <tr>
                     <td colspan="6" class="py-4 px-3 text-center text-slate-400 text-[11px]">
-                      Sin movimientos aún. El reparto por columnas aparecerá al instante al entrar un pedido.
+                      Sin movimientos en el período seleccionado.
                     </td>
                   </tr>
                 </tbody>
@@ -303,7 +348,7 @@
           </div>
 
           <div class="flex items-center justify-between pt-1">
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Órdenes y Cronómetros</h3>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Órdenes y Cronómetros del Período</h3>
             <button onclick="clearTestOrders()" class="text-[11px] text-rose-400 hover:text-rose-300 font-bold">
               <i class="fa-solid fa-trash-can mr-1"></i> Limpiar pruebas
             </button>
@@ -424,7 +469,7 @@
     </main>
 
     <footer class="px-4 py-2.5 bg-slate-900/70 border-t border-slate-800 text-center text-[10px] text-slate-500">
-      Aranda Ven • Matriz Contable, GPS y Sincronización en Vivo (Firebase)
+      Aranda Ven • Matriz Contable, Reportes por Fecha y GPS en Vivo (Firebase)
     </footer>
   </div>
 
@@ -472,6 +517,9 @@
       initialLoadDone: false,
       selectedAdminOrderId: null,
       draftInputs: {},
+      filterPreset: 'hoy',
+      dateFrom: '',
+      dateTo: '',
       driverProfile: {
         name: 'Luis Ángel Rozas',
         vehicle: '',
@@ -490,7 +538,7 @@
     };
 
     // =========================================================================
-    // UTILIDADES GENERALES Y TIEMPOS
+    // UTILIDADES GENERALES, FECHAS Y TIEMPOS
     // =========================================================================
     function esc(str) {
       return String(str ?? '')
@@ -503,6 +551,53 @@
 
     function eur(n) {
       return Number(n || 0).toFixed(2).replace('.', ',') + ' €';
+    }
+
+    function eurPlain(n) {
+      return Number(n || 0).toFixed(2).replace('.', ',');
+    }
+
+    function toYmd(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function ymdToDisplay(ymd) {
+      if (!ymd) return '';
+      const parts = ymd.split('-');
+      if (parts.length !== 3) return ymd;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    function parseLocalStartMs(ymd) {
+      if (!ymd) return -Infinity;
+      const [y, m, d] = ymd.split('-').map(Number);
+      return new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+    }
+
+    function parseLocalEndMs(ymd) {
+      if (!ymd) return Infinity;
+      const [y, m, d] = ymd.split('-').map(Number);
+      return new Date(y, m - 1, d, 23, 59, 59, 999).getTime();
+    }
+
+    function fmtShortDate(ms) {
+      if (!ms) return '';
+      const dt = new Date(ms);
+      const d = String(dt.getDate()).padStart(2, '0');
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      return `${d}/${m}`;
+    }
+
+    function fmtFullDate(ms) {
+      if (!ms) return '';
+      const dt = new Date(ms);
+      const d = String(dt.getDate()).padStart(2, '0');
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const y = dt.getFullYear();
+      return `${d}/${m}/${y}`;
     }
 
     function fmtDuration(startMs, endMs) {
@@ -564,6 +659,211 @@
     }
 
     // =========================================================================
+    // FILTRO DE FECHAS Y EXPORTACIÓN CSV / EXCEL (ADMIN)
+    // =========================================================================
+    function updatePresetButtonsUi() {
+      const presets = ['hoy', 'ayer', '7d', '15d', 'mes', 'todo'];
+      presets.forEach(p => {
+        const btn = document.getElementById('preset-' + p);
+        if (!btn) return;
+        const active = state.filterPreset === p;
+        btn.className = active
+          ? 'px-2.5 py-1 rounded-lg text-[10px] font-black border bg-sky-400 text-slate-950 border-sky-300 shadow transition'
+          : 'px-2.5 py-1 rounded-lg text-[10px] font-extrabold border bg-slate-950 text-slate-300 border-slate-700 hover:border-sky-400/60 hover:text-white transition';
+      });
+
+      const labelEl = document.getElementById('admin-range-label');
+      if (!labelEl) return;
+      if (state.filterPreset === 'todo') {
+        labelEl.textContent = 'Mostrando: Histórico completo';
+      } else if (state.filterPreset === 'hoy') {
+        labelEl.textContent = `Mostrando: Hoy (${ymdToDisplay(state.dateFrom)})`;
+      } else if (state.filterPreset === 'ayer') {
+        labelEl.textContent = `Mostrando: Ayer (${ymdToDisplay(state.dateFrom)})`;
+      } else if (state.dateFrom && state.dateTo && state.dateFrom === state.dateTo) {
+        labelEl.textContent = `Mostrando: ${ymdToDisplay(state.dateFrom)}`;
+      } else {
+        const fromTxt = state.dateFrom ? ymdToDisplay(state.dateFrom) : 'Inicio';
+        const toTxt = state.dateTo ? ymdToDisplay(state.dateTo) : 'Hoy';
+        labelEl.textContent = `Rango: ${fromTxt} → ${toTxt}`;
+      }
+    }
+
+    function applyDatePreset(preset, silent = false) {
+      const now = new Date();
+      let fromYmd = '';
+      let toYmdStr = toYmd(now);
+
+      if (preset === 'hoy') {
+        fromYmd = toYmd(now);
+        toYmdStr = fromYmd;
+      } else if (preset === 'ayer') {
+        const d = new Date(now);
+        d.setDate(d.getDate() - 1);
+        fromYmd = toYmd(d);
+        toYmdStr = fromYmd;
+      } else if (preset === '7d') {
+        const d = new Date(now);
+        d.setDate(d.getDate() - 6);
+        fromYmd = toYmd(d);
+      } else if (preset === '15d') {
+        const d = new Date(now);
+        d.setDate(d.getDate() - 14);
+        fromYmd = toYmd(d);
+      } else if (preset === 'mes') {
+        const d = new Date(now.getFullYear(), now.getMonth(), 1);
+        fromYmd = toYmd(d);
+      } else if (preset === 'todo') {
+        fromYmd = '';
+        toYmdStr = '';
+      }
+
+      state.filterPreset = preset;
+      state.dateFrom = fromYmd;
+      state.dateTo = toYmdStr;
+
+      const fromEl = document.getElementById('filter-date-from');
+      const toEl = document.getElementById('filter-date-to');
+      if (fromEl) fromEl.value = fromYmd;
+      if (toEl) toEl.value = toYmdStr;
+
+      updatePresetButtonsUi();
+      if (!silent) renderAll();
+    }
+
+    function onCustomDateChange() {
+      const fromEl = document.getElementById('filter-date-from');
+      const toEl = document.getElementById('filter-date-to');
+      let fromVal = fromEl ? fromEl.value : '';
+      let toVal = toEl ? toEl.value : '';
+
+      if (fromVal && toVal && fromVal > toVal) {
+        toVal = fromVal;
+        if (toEl) toEl.value = toVal;
+      }
+
+      state.dateFrom = fromVal;
+      state.dateTo = toVal;
+      state.filterPreset = (!fromVal && !toVal) ? 'todo' : 'custom';
+
+      updatePresetButtonsUi();
+      renderAll();
+    }
+
+    function getFilteredAdminOrders() {
+      if (state.filterPreset === 'todo' || (!state.dateFrom && !state.dateTo)) {
+        return state.orders;
+      }
+      const startMs = parseLocalStartMs(state.dateFrom);
+      const endMs = parseLocalEndMs(state.dateTo);
+      return state.orders.filter(ord => {
+        const ts = Number(ord.createdAtMs || 0);
+        return ts >= startMs && ts <= endMs;
+      });
+    }
+
+    function csvCell(val) {
+      const s = String(val ?? '');
+      if (s.includes(';') || s.includes('"') || s.includes('\n')) {
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+      return s;
+    }
+
+    function exportAdminCsv() {
+      const list = getFilteredAdminOrders();
+      if (list.length === 0) {
+        showToast('No hay órdenes en el período seleccionado para exportar', true);
+        return;
+      }
+
+      const headers = [
+        'Orden',
+        'Fecha',
+        'Hora',
+        'Cliente',
+        'Destino',
+        'Total Cliente (EUR)',
+        'Restaurante (EUR)',
+        'Chofer (EUR)',
+        'App (EUR)',
+        'Estado Liquidacion',
+        'Estado Cocina',
+        'Estado Chofer',
+        'Tiempo Puerta a Puerta'
+      ];
+
+      let sumTotal = 0;
+      let sumRest = 0;
+      let sumDriver = 0;
+      let sumApp = 0;
+
+      const rows = list.map(ord => {
+        const tot = Number(ord.total || 0);
+        const rest = Number(ord.foodTotal || 0);
+        const drv = Number(ord.deliveryFee || 0);
+        const app = Number(ord.appFee || 0);
+        sumTotal += tot;
+        sumRest += rest;
+        sumDriver += drv;
+        sumApp += app;
+
+        const liq = ord.driverStatus === 'entregado' ? 'Acreditado' : 'Retenido (PIN)';
+        const dur = ord.tDeliveredMs ? fmtDuration(ord.createdAtMs, ord.tDeliveredMs) : 'En curso';
+
+        return [
+          ord.id,
+          fmtFullDate(ord.createdAtMs),
+          ord.createdAtText || '',
+          ord.customerName || '',
+          ord.destination || '',
+          eurPlain(tot),
+          eurPlain(rest),
+          eurPlain(drv),
+          eurPlain(app),
+          liq,
+          ord.restaurantStatus || '',
+          ord.driverStatus || '',
+          dur
+        ].map(csvCell).join(';');
+      });
+
+      const totalRow = [
+        `TOTALES (${list.length} ordenes)`,
+        '',
+        '',
+        '',
+        '',
+        eurPlain(sumTotal),
+        eurPlain(sumRest),
+        eurPlain(sumDriver),
+        eurPlain(sumApp),
+        '',
+        '',
+        '',
+        ''
+      ].map(csvCell).join(';');
+
+      const csvContent = '\uFEFF' + [headers.map(csvCell).join(';'), ...rows, totalRow].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+
+      const suffix = state.filterPreset === 'todo'
+        ? 'Historico_Completo'
+        : `${state.dateFrom || 'inicio'}_a_${state.dateTo || 'hoy'}`;
+
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ArandaVen_Matriz_${suffix}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showToast(`Reporte descargado (${list.length} ${list.length === 1 ? 'orden' : 'órdenes'})`);
+    }
+
+    // =========================================================================
     // VISTAS Y ROLES
     // =========================================================================
     function switchView(viewName) {
@@ -571,7 +871,7 @@
       if (!valid.includes(viewName)) viewName = 'cliente';
       state.currentView = viewName;
 
-      // Ampliar el contenedor en Admin para ver la Matriz Contable cómoda en laptop
+      // Ampliar el contenedor en Admin para ver el filtro y la Matriz Contable cómodos en laptop
       const shell = document.getElementById('app-shell');
       if (shell) {
         shell.classList.toggle('max-w-2xl', viewName === 'admin');
@@ -737,7 +1037,6 @@
 
           updateGpsUi(true, `GPS Activo • Precisión ±${acc}m`);
 
-          // Enviar a Firebase cada 5s o si se movió más de 15m
           const movedKm = state.lastGpsPoint
             ? haversineKm(state.lastGpsPoint.lat, state.lastGpsPoint.lng, lat, lng)
             : 999;
@@ -837,7 +1136,7 @@
     }
 
     function computeEtaInfo(ord) {
-      if (!ord) return 'Sin pedido activo';
+      if (!ord) return 'Sin pedido en el período';
       if (ord.driverStatus === 'entregado') return 'Entregado ✓';
       if (typeof ord.driverLat !== 'number' || typeof ord.driverLng !== 'number') {
         if (ord.driverStatus === 'en_restaurante') return 'Chofer en Burger King';
@@ -873,7 +1172,8 @@
         if (card) card.classList.toggle('hidden', !ord);
         if (!ord) return;
       } else {
-        ord = state.orders.find(o => o.id === state.selectedAdminOrderId) || state.orders[0] || null;
+        const filtered = getFilteredAdminOrders();
+        ord = filtered.find(o => o.id === state.selectedAdminOrderId) || filtered[0] || null;
       }
 
       const mObj = ensureMap(role);
@@ -894,6 +1194,7 @@
 
       if (!ord) {
         mObj.routeLine.setLatLngs([]);
+        mObj.driverMarker.setLatLng(COORDS.aranda).setOpacity(0.45);
         return;
       }
 
@@ -971,8 +1272,8 @@
           bkCode,
           bkCodeNum,
           pin,
-          restaurantStatus: 'pendiente', // pendiente -> preparando -> listo -> entregado_chofer
-          driverStatus: 'pendiente',     // pendiente -> en_camino_restaurante -> en_restaurante -> en_ruta_cliente -> entregado
+          restaurantStatus: 'pendiente',
+          driverStatus: 'pendiente',
           createdAtMs: Date.now(),
           createdAtText: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           routePoints: []
@@ -1105,7 +1406,7 @@
 
     async function clearTestOrders() {
       if (!state.db || !state.orders.length) return;
-      if (!confirm('¿Borrar todas las órdenes de prueba de Firebase para empezar en cero?')) return;
+      if (!confirm('¿Borrar TODAS las órdenes de prueba de Firebase (incluyendo días anteriores)?')) return;
       try {
         const batch = state.db.batch();
         state.orders.forEach(ord => {
@@ -1207,55 +1508,69 @@
       const focusedId = activeEl && activeEl.tagName === 'INPUT' ? activeEl.id : null;
       const selStart = focusedId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
 
-      const orders = state.orders;
-      const delivered = orders.filter(o => o.driverStatus === 'entregado');
-      const inProgress = orders.filter(o => o.driverStatus !== 'entregado');
+      // Totales globales (para billeteras acumuladas de Chofer y Restaurante en sus móviles)
+      const allOrders = state.orders;
+      const allDelivered = allOrders.filter(o => o.driverStatus === 'entregado');
+      const driverWalletAccum = BASE_WALLET + allDelivered.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
+      const restWalletAccum = allOrders.reduce((acc, o) => acc + Number(o.foodTotal || 0), 0);
 
-      const totalGross = orders.reduce((acc, o) => acc + Number(o.total || 0), 0);
-      const restaurantWallet = orders.reduce((acc, o) => acc + Number(o.foodTotal || 0), 0);
-      const totalDeliveryAll = orders.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
-      const totalAppAll = orders.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
+      document.getElementById('driver-wallet-display').textContent = eur(driverWalletAccum);
+      document.getElementById('restaurant-wallet-display').textContent = eur(restWalletAccum);
 
-      const totalProfit = delivered.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
-      const pendingProfit = inProgress.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
-      const driverWallet = BASE_WALLET + delivered.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
-      const pendingDriver = inProgress.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
+      // Totales filtrados por período (Panel Administrador)
+      const adminOrders = getFilteredAdminOrders();
+      const adminDelivered = adminOrders.filter(o => o.driverStatus === 'entregado');
+      const adminInProgress = adminOrders.filter(o => o.driverStatus !== 'entregado');
 
-      // Actualizar tarjetas de saldos (Admin, Conductor y Restaurante)
+      const totalGross = adminOrders.reduce((acc, o) => acc + Number(o.total || 0), 0);
+      const restaurantPeriod = adminOrders.reduce((acc, o) => acc + Number(o.foodTotal || 0), 0);
+      const totalDeliveryAll = adminOrders.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
+      const totalAppAll = adminOrders.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
+
+      const driverPeriodSettled = adminDelivered.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
+      const driverPeriodPending = adminInProgress.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
+      const appPeriodSettled = adminDelivered.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
+      const appPeriodPending = adminInProgress.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
+
       document.getElementById('admin-gross').textContent = eur(totalGross);
-      document.getElementById('admin-orders-count').textContent = `${orders.length} ${orders.length === 1 ? 'orden' : 'órdenes'}`;
-      document.getElementById('admin-restaurant-wallet').textContent = eur(restaurantWallet);
-      document.getElementById('admin-wallet').textContent = eur(driverWallet);
-      document.getElementById('admin-wallet-pending').textContent = pendingDriver > 0 ? `+${eur(pendingDriver)} en ruta` : 'Base 25,00 €';
-      document.getElementById('admin-profit').textContent = eur(totalProfit);
-      document.getElementById('admin-profit-pending').textContent = pendingProfit > 0 ? `+${eur(pendingProfit)} en ruta` : 'Acreditado';
+      document.getElementById('admin-orders-count').textContent = `${adminOrders.length} ${adminOrders.length === 1 ? 'orden' : 'órdenes'}`;
+      document.getElementById('admin-restaurant-wallet').textContent = eur(restaurantPeriod);
+      document.getElementById('admin-wallet').textContent = eur(driverPeriodSettled);
+      document.getElementById('admin-wallet-pending').textContent = driverPeriodPending > 0
+        ? `+${eur(driverPeriodPending)} en ruta`
+        : `Billetera: ${eur(driverWalletAccum)}`;
+      document.getElementById('admin-profit').textContent = eur(appPeriodSettled);
+      document.getElementById('admin-profit-pending').textContent = appPeriodPending > 0
+        ? `+${eur(appPeriodPending)} en ruta`
+        : 'Acreditado';
 
-      document.getElementById('driver-wallet-display').textContent = eur(driverWallet);
-      document.getElementById('restaurant-wallet-display').textContent = eur(restaurantWallet);
-
-      // MATRIZ CONTABLE POR COLUMNAS (ADMIN)
+      // MATRIZ CONTABLE POR COLUMNAS (ADMIN — FILTRADA POR FECHA)
       const matrixBody = document.getElementById('admin-matrix-body');
       const matrixFoot = document.getElementById('admin-matrix-foot');
-      if (orders.length === 0) {
+      if (adminOrders.length === 0) {
+        const hint = allOrders.length > 0
+          ? 'Sin movimientos en este rango. Pulsa "Ayer" o "Todo" para consultar días anteriores.'
+          : 'Sin movimientos aún. Al entrar un pedido verás aquí el desglose automático por columnas.';
         matrixBody.innerHTML = `
           <tr>
             <td colspan="6" class="py-4 px-3 text-center text-slate-400 text-[11px]">
-              Sin movimientos aún. Al entrar un pedido verás aquí el desglose automático por columnas.
+              ${hint}
             </td>
           </tr>
         `;
         matrixFoot.innerHTML = '';
       } else {
-        matrixBody.innerHTML = orders.map(ord => {
+        matrixBody.innerHTML = adminOrders.map(ord => {
           const settled = ord.driverStatus === 'entregado';
           const statusPill = settled
             ? '<span class="inline-block px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[9px] font-extrabold whitespace-nowrap">✓ Acreditado</span>'
             : '<span class="inline-block px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9px] font-extrabold whitespace-nowrap">Retenido (PIN)</span>';
+          const dateTag = fmtShortDate(ord.createdAtMs);
           return `
             <tr class="hover:bg-slate-800/50 transition">
               <td class="py-2 px-2.5 whitespace-nowrap">
                 <p class="font-black text-white">${esc(ord.id)}</p>
-                <p class="text-[9px] text-slate-400 font-mono">${esc(ord.createdAtText || '')}</p>
+                <p class="text-[9px] text-slate-400 font-mono">${esc(dateTag)} • ${esc(ord.createdAtText || '')}</p>
               </td>
               <td class="py-2 px-2 text-right font-extrabold text-white whitespace-nowrap">${eur(ord.total)}</td>
               <td class="py-2 px-2 text-right font-bold text-orange-300 whitespace-nowrap">${eur(ord.foodTotal)}</td>
@@ -1268,22 +1583,22 @@
 
         matrixFoot.innerHTML = `
           <tr>
-            <td class="py-2.5 px-2.5 text-slate-200 uppercase text-[10px]">Totales (${orders.length})</td>
+            <td class="py-2.5 px-2.5 text-slate-200 uppercase text-[10px]">Totales (${adminOrders.length})</td>
             <td class="py-2.5 px-2 text-right text-white whitespace-nowrap">${eur(totalGross)}</td>
-            <td class="py-2.5 px-2 text-right text-orange-400 whitespace-nowrap">${eur(restaurantWallet)}</td>
+            <td class="py-2.5 px-2 text-right text-orange-400 whitespace-nowrap">${eur(restaurantPeriod)}</td>
             <td class="py-2.5 px-2 text-right text-amber-400 whitespace-nowrap">${eur(totalDeliveryAll)}</td>
             <td class="py-2.5 px-2 text-right text-emerald-400 whitespace-nowrap">${eur(totalAppAll)}</td>
-            <td class="py-2.5 px-2.5 text-center text-[9px] text-sky-300 font-bold whitespace-nowrap">${delivered.length}/${orders.length} cerradas</td>
+            <td class="py-2.5 px-2.5 text-center text-[9px] text-sky-300 font-bold whitespace-nowrap">${adminDelivered.length}/${adminOrders.length} cerradas</td>
           </tr>
         `;
       }
 
       // 1) VISTA CLIENTE
       const clientWrap = document.getElementById('client-tracker-container');
-      if (orders.length === 0) {
+      if (allOrders.length === 0) {
         clientWrap.innerHTML = '';
       } else {
-        const latest = orders[0];
+        const latest = allOrders[0];
         clientWrap.innerHTML = `
           <div class="glass-card rounded-2xl p-4 space-y-3 ${latest.driverStatus !== 'entregado' ? 'live-alert' : 'border-emerald-500/40'}">
             <div class="flex items-center justify-between">
@@ -1318,24 +1633,26 @@
         `;
       }
 
-      // 2) VISTA ADMIN (TARJETAS DE ÓRDENES Y CRONÓMETROS)
+      // 2) VISTA ADMIN (TARJETAS DE ÓRDENES Y CRONÓMETROS DEL PERÍODO)
       const adminList = document.getElementById('admin-orders-list');
-      if (orders.length === 0) {
+      if (adminOrders.length === 0) {
         adminList.innerHTML = `
           <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 text-center text-xs text-slate-400">
-            Aún no hay órdenes registradas. Envía un pedido desde la vista <strong>Cliente</strong> para ver la matriz, el GPS y el cronómetro aquí al instante.
+            ${allOrders.length > 0
+              ? 'No hay órdenes en el rango seleccionado. Toca <strong>Ayer</strong> o <strong>Todo</strong> arriba para ver el historial guardado.'
+              : 'Aún no hay órdenes registradas. Envía un pedido desde la vista <strong>Cliente</strong> para ver la matriz, el GPS y el cronómetro aquí al instante.'}
           </div>
         `;
       } else {
-        adminList.innerHTML = orders.map(ord => {
-          const isSelected = (state.selectedAdminOrderId || orders[0].id) === ord.id;
+        adminList.innerHTML = adminOrders.map(ord => {
+          const isSelected = (state.selectedAdminOrderId || adminOrders[0].id) === ord.id;
           const ptsCount = Array.isArray(ord.routePoints) ? ord.routePoints.length : 0;
           return `
             <div class="bg-slate-900/90 border ${isSelected ? 'border-sky-400/70' : 'border-slate-800'} rounded-2xl p-3.5 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <div>
                   <span class="font-black text-sm text-white">${esc(ord.id)}</span>
-                  <span class="text-[10px] font-mono text-slate-400 ml-1.5">${esc(ord.createdAtText)}</span>
+                  <span class="text-[10px] font-mono text-slate-400 ml-1.5">${esc(fmtFullDate(ord.createdAtMs))} • ${esc(ord.createdAtText)}</span>
                 </div>
                 <div class="flex items-center gap-1.5">
                   <span class="px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[10px] font-black">${esc(ord.bkCode || 'BK')}</span>
@@ -1367,7 +1684,7 @@
 
       // 3) VISTA RESTAURANTE (BURGER KING)
       const restList = document.getElementById('restaurant-orders-list');
-      if (orders.length === 0) {
+      if (allOrders.length === 0) {
         restList.innerHTML = `
           <div class="glass-card rounded-2xl p-8 text-center space-y-2">
             <i class="fa-solid fa-utensils text-3xl text-slate-600"></i>
@@ -1376,12 +1693,12 @@
           </div>
         `;
       } else {
-        restList.innerHTML = orders.map(ord => `
+        restList.innerHTML = allOrders.map(ord => `
           <div class="glass-card rounded-2xl p-4 space-y-3 ${ord.restaurantStatus === 'pendiente' ? 'live-alert' : ''}">
             <div class="flex items-center justify-between gap-2">
               <div>
                 <span class="text-base font-black text-white">${esc(ord.id)}</span>
-                <span class="text-[11px] text-slate-400 ml-2">${esc(ord.createdAtText)}</span>
+                <span class="text-[11px] text-slate-400 ml-2">${esc(fmtShortDate(ord.createdAtMs))} ${esc(ord.createdAtText)}</span>
               </div>
               <span class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-mono font-black text-xs">
                 ${esc(ord.bkCode || 'BK')}
@@ -1431,7 +1748,7 @@
 
       // 4) VISTA CONDUCTOR
       const driverList = document.getElementById('driver-orders-list');
-      if (orders.length === 0) {
+      if (allOrders.length === 0) {
         driverList.innerHTML = `
           <div class="glass-card rounded-2xl p-8 text-center space-y-2">
             <i class="fa-solid fa-route text-3xl text-slate-600"></i>
@@ -1440,7 +1757,7 @@
           </div>
         `;
       } else {
-        driverList.innerHTML = orders.map(ord => {
+        driverList.innerHTML = allOrders.map(ord => {
           const bkInId = 'bkcode-input-' + ord.id;
           const pinInId = 'pin-input-' + ord.id;
           return `
@@ -1448,7 +1765,7 @@
               <div class="flex items-center justify-between gap-2">
                 <div>
                   <span class="text-base font-black text-white">${esc(ord.id)}</span>
-                  <span class="text-[11px] text-slate-400 ml-2">${esc(ord.createdAtText)}</span>
+                  <span class="text-[11px] text-slate-400 ml-2">${esc(fmtShortDate(ord.createdAtMs))} ${esc(ord.createdAtText)}</span>
                 </div>
                 <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-black">
                   +${eur(ord.deliveryFee)} envío
@@ -1630,6 +1947,8 @@
     (function bootstrap() {
       const params = new URLSearchParams(window.location.search);
       const rol = (params.get('rol') || '').toLowerCase();
+
+      applyDatePreset('hoy', true);
 
       if (['cliente', 'admin', 'conductor', 'restaurante'].includes(rol)) {
         state.lockedRole = rol;
