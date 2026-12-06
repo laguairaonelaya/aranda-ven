@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Aranda Ven — Plataforma en Vivo</title>
+  <title>Aranda Ven — Plataforma Blindada en Vivo</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -18,11 +18,18 @@
       border: 1px solid rgba(51, 65, 85, 0.7);
     }
     @keyframes pulseBorder {
-      0%, 100% { border-color: rgba(245, 158, 11, 0.85); }
-      50% { border-color: rgba(16, 185, 129, 0.85); }
+      0%, 100% { border-color: rgba(245, 158, 11, 0.9); }
+      50% { border-color: rgba(16, 185, 129, 0.9); }
+    }
+    @keyframes pulseRed {
+      0%, 100% { border-color: rgba(244, 63, 94, 0.95); }
+      50% { border-color: rgba(251, 191, 36, 0.85); }
     }
     .live-alert {
-      animation: pulseBorder 2s infinite;
+      animation: pulseBorder 1.8s infinite;
+    }
+    .critical-alert {
+      animation: pulseRed 1.4s infinite;
     }
     .map-box {
       height: 240px;
@@ -71,8 +78,10 @@
             </p>
           </div>
         </div>
-        <button onclick="testBeep()" title="Activar sonido de alerta" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1.5 rounded-xl font-bold transition">
-          <i class="fa-solid fa-volume-high text-emerald-400"></i>
+        <button id="btn-header-sound" onclick="activateShiftAudio()" title="Activar alarma sonora y mantener pantalla activa"
+          class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1.5 rounded-xl font-bold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-bell text-amber-400"></i>
+          <span class="hidden sm:inline text-[10px]">Alarma</span>
         </button>
       </div>
 
@@ -89,9 +98,19 @@
     <main class="p-4 space-y-4 flex-1">
 
       <!-- ========================================================= -->
-      <!-- VISTA 1: CLIENTE (COMPRA, CHOFER ASIGNADO Y MAPA EN VIVO) -->
+      <!-- VISTA 1: CLIENTE (COMPRA, CHAT, MAPA, RESEÑA Y RECLAMO)   -->
       <!-- ========================================================= -->
       <section id="view-cliente" class="hidden space-y-4">
+        <!-- BANNER SI EL RESTAURANTE ESTÁ CERRADO -->
+        <div id="client-closed-banner" class="hidden bg-rose-500/15 border border-rose-500/50 rounded-2xl p-3.5 text-center space-y-1">
+          <p class="text-xs font-black text-rose-300 uppercase tracking-wider">
+            <i class="fa-solid fa-store-slash mr-1"></i> Burger King cerrado temporalmente
+          </p>
+          <p class="text-[11px] text-slate-300">
+            El local pausó la recepción de pedidos en este momento. Intenta nuevamente cuando vuelva a abrir.
+          </p>
+        </div>
+
         <div class="glass-card rounded-2xl p-4 space-y-4">
           <div class="flex items-start justify-between gap-2">
             <div>
@@ -135,7 +154,7 @@
 
             <div>
               <label for="customer-destination" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">
-                Dirección / Destino de Entrega
+                Dirección / Destino de Entrega (Privada: solo visible al chofer)
               </label>
               <input id="customer-destination" type="text" value="Fuentespina — Casa de Nemesio Santos"
                 class="w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2.5 text-sm font-semibold text-white outline-none" />
@@ -145,7 +164,7 @@
             <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3 space-y-2.5">
               <div class="flex items-center justify-between">
                 <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-400">
-                  <i class="fa-solid fa-credit-card mr-1"></i> Pago Simulado (Sin Débito Real)
+                  <i class="fa-solid fa-credit-card mr-1"></i> Pasarela Split Simulada (Sin Débito Real)
                 </span>
                 <span class="text-[9px] font-bold text-slate-400">No uses tarjetas reales</span>
               </div>
@@ -156,7 +175,7 @@
                   class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-mono text-slate-200 outline-none" />
                 <input id="sim-card-cvv" type="text" value="123" placeholder="CVV"
                   class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-mono text-slate-200 outline-none" />
-                <input id="wise-account" type="text" value="CTA-BK-PRUEBA" title="Cuenta destino simulada"
+                <input id="wise-account" type="text" value="SPLIT-AV-DEMO" title="Pasarela Split simulada"
                   class="bg-slate-950 border border-slate-700 rounded-xl px-2 py-2 text-[10px] font-mono text-sky-300 outline-none" />
               </div>
             </div>
@@ -189,10 +208,10 @@
           </button>
         </div>
 
-        <!-- SEGUIMIENTO EN VIVO DEL PEDIDO + FICHA DEL CHOFER -->
+        <!-- SEGUIMIENTO EN VIVO DEL PEDIDO + CHOFER + CHAT + RESEÑA + RECLAMO -->
         <div id="client-tracker-container"></div>
 
-        <!-- MAPA EN VIVO PARA EL CLIENTE (CONTENEDOR PERSISTENTE) -->
+        <!-- MAPA EN VIVO PARA EL CLIENTE -->
         <div id="client-map-card" class="hidden glass-card rounded-2xl p-3.5 space-y-2.5 border-sky-500/30">
           <div class="flex items-center justify-between gap-2">
             <p class="text-[11px] font-black uppercase tracking-wider text-sky-400">
@@ -203,14 +222,14 @@
             </span>
           </div>
           <div id="client-map" class="map-box"></div>
-          <p id="client-gps-footnote" class="text-[10px] text-slate-400 text-center">
+          <p class="text-[10px] text-slate-400 text-center">
             🍔 Burger King (El Campo) • 🚗 Tu Conductor • 🏠 Fuentespina
           </p>
         </div>
       </section>
 
       <!-- ========================================================= -->
-      <!-- VISTA 2: ADMINISTRADOR (FILTRO FECHAS, MATRIZ Y MAPA)     -->
+      <!-- VISTA 2: ADMINISTRADOR (ALERTAS, BILLETERAS, MATRIZ, MAPA)-->
       <!-- ========================================================= -->
       <section id="view-admin" class="hidden space-y-4">
         <div class="glass-card rounded-2xl p-4 border-emerald-500/30 space-y-4">
@@ -219,25 +238,27 @@
               <p class="text-[11px] font-black uppercase tracking-wider text-emerald-400">
                 <i class="fa-solid fa-shield-halved mr-1"></i> Panel Administrador (Control Giovanni)
               </p>
-              <p class="text-[11px] text-slate-400 mt-0.5">Split contable, reportes por fecha, GPS y tiempos reales Venezuela ↔ España</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">3 Billeteras Split, alertas en vivo, reportes por fecha y GPS Venezuela ↔ España</p>
             </div>
-            <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-extrabold shrink-0">
-              En Vivo
+            <span id="admin-store-pill" class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-extrabold shrink-0">
+              BK Abierto
             </span>
           </div>
 
-          <!-- FILTRO DE RANGO DE FECHAS (DESDE / HASTA + EXPORTAR CSV) -->
+          <!-- BANDEJA DE ALERTAS E INCIDENCIAS EN VIVO (ROBO, RETRASO, AVERÍA, RECLAMOS CON FOTO) -->
+          <div id="admin-alerts-container" class="hidden space-y-2.5"></div>
+
+          <!-- FILTRO DE RANGO DE FECHAS (DESDE / HASTA + EXPORTAR CSV + CORTE SEMANAL) -->
           <div class="bg-slate-900/90 border border-sky-500/30 rounded-2xl p-3 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <p class="text-[10px] font-black uppercase tracking-wider text-sky-300">
-                <i class="fa-solid fa-calendar-days mr-1"></i> Período de Consulta
+                <i class="fa-solid fa-calendar-days mr-1"></i> Período de Consulta y Liquidación
               </p>
               <span id="admin-range-label" class="text-[10px] font-bold text-amber-300">
                 Mostrando: Hoy
               </span>
             </div>
 
-            <!-- Botones rápidos -->
             <div class="flex flex-wrap gap-1.5">
               <button id="preset-hoy" onclick="applyDatePreset('hoy')" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition">Hoy</button>
               <button id="preset-ayer" onclick="applyDatePreset('ayer')" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition">Ayer</button>
@@ -247,8 +268,7 @@
               <button id="preset-todo" onclick="applyDatePreset('todo')" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold border transition">Todo</button>
             </div>
 
-            <!-- Calendarios Desde / Hasta + Exportar -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 items-end">
               <div>
                 <label for="filter-date-from" class="block text-[9px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Desde</label>
                 <input id="filter-date-from" type="date" onchange="onCustomDateChange()"
@@ -260,58 +280,63 @@
                   class="w-full bg-slate-950 border border-slate-700 focus:border-sky-400 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white outline-none" />
               </div>
               <button onclick="exportAdminCsv()"
-                class="w-full py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-extrabold text-[11px] transition flex items-center justify-center gap-1.5">
+                class="w-full py-2 px-2.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 font-extrabold text-[10px] transition flex items-center justify-center gap-1">
                 <i class="fa-solid fa-file-excel"></i>
-                <span>Exportar Excel (CSV)</span>
+                <span>Exportar CSV</span>
+              </button>
+              <button onclick="runWeeklySettlement()"
+                class="w-full py-2 px-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 font-extrabold text-[10px] transition flex items-center justify-center gap-1">
+                <i class="fa-solid fa-building-columns"></i>
+                <span>Corte Semanal</span>
               </button>
             </div>
           </div>
 
-          <!-- 4 BILLETERAS / SALDOS DEL PERÍODO -->
+          <!-- 3 BILLETERAS INDEPENDIENTES + VOLUMEN PROCESADO -->
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 text-center">
-              <p class="text-[9px] font-extrabold uppercase text-slate-400">Total Recaudado</p>
+              <p class="text-[9px] font-extrabold uppercase text-slate-400">Volumen Pasarela</p>
               <p id="admin-gross" class="text-base font-black text-white mt-1">0,00 €</p>
-              <p id="admin-orders-count" class="text-[9px] font-bold text-sky-400 mt-0.5">0 órdenes</p>
+              <p id="admin-orders-count" class="text-[9px] font-bold text-sky-400 mt-0.5">0 válidas</p>
             </div>
             <div class="bg-slate-900/90 border border-orange-500/30 rounded-xl p-2.5 text-center">
               <p class="text-[9px] font-extrabold uppercase text-orange-300">Billetera Restaurante</p>
               <p id="admin-restaurant-wallet" class="text-base font-black text-orange-400 mt-1">0,00 €</p>
-              <p class="text-[9px] font-bold text-slate-400 mt-0.5">Pago garantizado</p>
+              <p id="admin-rest-sub" class="text-[9px] font-bold text-slate-400 mt-0.5">Pago garantizado</p>
             </div>
             <div class="bg-slate-900/90 border border-amber-500/30 rounded-xl p-2.5 text-center">
-              <p class="text-[9px] font-extrabold uppercase text-amber-300">Envíos Chofer</p>
+              <p class="text-[9px] font-extrabold uppercase text-amber-300">Billetera Chofer</p>
               <p id="admin-wallet" class="text-base font-black text-amber-400 mt-1">0,00 €</p>
-              <p id="admin-wallet-pending" class="text-[9px] font-bold text-slate-400 mt-0.5">Billetera: 25,00 €</p>
+              <p id="admin-wallet-pending" class="text-[9px] font-bold text-slate-400 mt-0.5">Acumulado: 25,00 €</p>
             </div>
             <div class="bg-slate-900/90 border border-emerald-500/30 rounded-xl p-2.5 text-center">
-              <p class="text-[9px] font-extrabold uppercase text-emerald-300">Ganancia App</p>
+              <p class="text-[9px] font-extrabold uppercase text-emerald-300">Billetera App</p>
               <p id="admin-profit" class="text-base font-black text-emerald-400 mt-1">0,00 €</p>
               <p id="admin-profit-pending" class="text-[9px] font-bold text-slate-400 mt-0.5">Acreditado</p>
             </div>
           </div>
 
-          <!-- MATRIZ CONTABLE DE REPARTO AUTOMÁTICO (SPLIT PAYMENT) -->
+          <!-- MATRIZ CONTABLE DE REPARTO AUTOMÁTICO -->
           <div class="bg-slate-900/80 border border-emerald-500/30 rounded-2xl p-3 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <p class="text-[11px] font-black uppercase tracking-wider text-emerald-300">
-                <i class="fa-solid fa-table-columns mr-1"></i> Matriz Contable • Reparto Automático
+                <i class="fa-solid fa-table-columns mr-1"></i> Matriz Contable • 3 Billeteras Split
               </p>
               <span class="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 text-[9px] font-bold">
-                Política: Depósito automático en corte
+                Saldo en vivo • Dispersión IBAN semanal
               </span>
             </div>
 
             <div class="overflow-x-auto rounded-xl border border-slate-800">
-              <table class="w-full text-left border-collapse text-[11px] min-w-[500px]">
+              <table class="w-full text-left border-collapse text-[11px] min-w-[520px]">
                 <thead>
                   <tr class="bg-slate-950 text-slate-400 uppercase text-[9px] tracking-wider border-b border-slate-800">
                     <th class="py-2 px-2.5 font-extrabold">Orden / Fecha</th>
                     <th class="py-2 px-2 font-extrabold text-right">Total Cliente</th>
                     <th class="py-2 px-2 font-extrabold text-right text-orange-300">Restaurante</th>
-                    <th class="py-2 px-2 font-extrabold text-right text-amber-300">Chofer</th>
+                    <th class="py-2 px-2 font-extrabold text-right text-amber-300">Chofer (Neto)</th>
                     <th class="py-2 px-2 font-extrabold text-right text-emerald-300">App</th>
-                    <th class="py-2 px-2.5 font-extrabold text-center">Liquidación</th>
+                    <th class="py-2 px-2.5 font-extrabold text-center">Estado Financiero</th>
                   </tr>
                 </thead>
                 <tbody id="admin-matrix-body" class="divide-y divide-slate-800/80 bg-slate-900/60">
@@ -327,7 +352,7 @@
 
             <p class="text-[10px] text-slate-400 leading-relaxed">
               <i class="fa-solid fa-circle-info text-sky-400 mr-1"></i>
-              <strong class="text-slate-200">Flujo centralizado:</strong> El cliente paga el 100% a la pasarela de Aranda Ven. El restaurante ve su monto garantizado al instante para despachar; el chofer y la app acreditan su parte al validar el PIN de entrega.
+              <strong class="text-slate-200">Política Split (Stripe Connect):</strong> El pago se divide en 3 billeteras independientes al instante. El restaurante despacha con saldo garantizado; el corte semanal a banco permite cubrir reembolsos o descuentos por incidencias antes de liberar los fondos.
             </p>
           </div>
 
@@ -343,12 +368,12 @@
             </div>
             <div id="admin-map" class="map-box"></div>
             <p class="text-[10px] text-slate-400 text-center">
-              Toca <strong>"Ver ruta en mapa"</strong> en cualquier orden para inspeccionar su trazado real.
+              Toca <strong>"Ver ruta en mapa"</strong> en cualquier orden para inspeccionar su trazado GPS real.
             </p>
           </div>
 
           <div class="flex items-center justify-between pt-1">
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Órdenes y Cronómetros del Período</h3>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Órdenes, Cronómetros y Soporte</h3>
             <button onclick="clearTestOrders()" class="text-[11px] text-rose-400 hover:text-rose-300 font-bold">
               <i class="fa-solid fa-trash-can mr-1"></i> Limpiar pruebas
             </button>
@@ -359,9 +384,23 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- VISTA 3: CONDUCTOR (PERFIL, GPS Y DOBLE CANDADO)          -->
+      <!-- VISTA 3: CONDUCTOR (ALARMA, PERFIL, GPS, CHAT, RELEVO)    -->
       <!-- ========================================================= -->
       <section id="view-conductor" class="hidden space-y-4">
+        <!-- BOTÓN OBLIGATORIO INICIAR TURNO / ALARMA SONORA -->
+        <div id="driver-shift-banner" class="bg-amber-500/15 border border-amber-400/60 rounded-2xl p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[11px] font-black text-amber-300 uppercase">
+              <i class="fa-solid fa-bell mr-1"></i> Alarma sonora de carreras
+            </p>
+            <p class="text-[10px] text-slate-300">Toca el botón para desbloquear timbre fuerte, vibración y pantalla activa.</p>
+          </div>
+          <button id="btn-driver-shift" onclick="activateShiftAudio()"
+            class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] uppercase shrink-0 transition">
+            Iniciar Turno
+          </button>
+        </div>
+
         <div class="glass-card rounded-2xl p-4 border-sky-500/30 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div>
@@ -391,7 +430,7 @@
         </div>
 
         <!-- FICHA / PERFIL DEL CONDUCTOR Y VEHÍCULO -->
-        <div id="driver-profile-box" class="glass-card rounded-2xl p-4 border-amber-500/30 space-y-3">
+        <div id="driver-profile-box" class="hidden glass-card rounded-2xl p-4 border-amber-500/30 space-y-3">
           <div class="flex items-center justify-between">
             <p class="text-xs font-black uppercase tracking-wider text-amber-400">
               <i class="fa-solid fa-camera mr-1"></i> Perfil del Chofer y Vehículo
@@ -400,7 +439,6 @@
           </div>
 
           <div class="grid grid-cols-2 gap-2.5">
-            <!-- Foto Conductor -->
             <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-center space-y-2">
               <div id="preview-driver-photo" class="w-16 h-16 mx-auto rounded-full bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center text-slate-500">
                 <i class="fa-solid fa-user text-xl"></i>
@@ -410,7 +448,6 @@
                 <input type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event, 'driverPhoto')" />
               </label>
             </div>
-            <!-- Foto Vehículo -->
             <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 text-center space-y-2">
               <div id="preview-vehicle-photo" class="w-full h-16 mx-auto rounded-xl bg-slate-800 border border-slate-700 overflow-hidden flex items-center justify-center text-slate-500">
                 <i class="fa-solid fa-truck-pickup text-xl"></i>
@@ -443,23 +480,63 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- VISTA 4: RESTAURANTE (IPHONE DE LUIS — ULTRALIVIANA)      -->
+      <!-- VISTA 4: RESTAURANTE (ALARMA, ABIERTO/CERRADO, SEMÁFORO)  -->
       <!-- ========================================================= -->
       <section id="view-restaurante" class="hidden space-y-4">
-        <div class="glass-card rounded-2xl p-4 border-emerald-500/30 space-y-2">
+        <!-- BOTÓN OBLIGATORIO INICIAR TURNO / ALARMA DE COCINA -->
+        <div id="kitchen-shift-banner" class="bg-amber-500/15 border border-amber-400/60 rounded-2xl p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[11px] font-black text-amber-300 uppercase">
+              <i class="fa-solid fa-bell mr-1"></i> Alarma de Cocina (Obligatorio)
+            </p>
+            <p class="text-[10px] text-slate-300">Toca para activar timbre en bucle cada 3s y evitar que se apague la pantalla.</p>
+          </div>
+          <button id="btn-kitchen-shift" onclick="activateShiftAudio()"
+            class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] uppercase shrink-0 transition">
+            Iniciar Turno
+          </button>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 border-emerald-500/30 space-y-3">
           <div class="flex items-start justify-between gap-2">
             <div>
               <p class="text-[11px] font-black uppercase tracking-wider text-emerald-400">
-                <i class="fa-solid fa-store mr-1"></i> Vista Restaurante • Burger King (C.C. El Campo)
+                <i class="fa-solid fa-store mr-1"></i> Burger King • C.C. El Campo
               </p>
-              <p class="text-xs text-slate-300 mt-1">
-                Cada orden llega con <strong class="text-emerald-300">pago garantizado</strong>. Da el <strong class="text-white">"Ejecútese"</strong> y verifica el código al entregar al chofer.
+              <p class="text-[11px] text-slate-300 mt-1">
+                Regla de mostrador: dicta el código secreto y <strong class="text-white">no sueltes la bolsa hasta que la orden cambie a VERDE</strong>.
               </p>
             </div>
             <div class="bg-orange-500/15 border border-orange-500/40 rounded-xl px-2.5 py-1.5 text-right shrink-0">
               <p class="text-[9px] font-extrabold uppercase text-orange-300">Billetera BK</p>
               <p id="restaurant-wallet-display" class="text-sm font-black text-orange-400">0,00 €</p>
             </div>
+          </div>
+
+          <!-- INTERRUPTOR LOCAL ABIERTO / CERRADO -->
+          <div class="flex items-center justify-between bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+            <div class="flex items-center gap-2">
+              <span id="store-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <span id="store-status-label" class="text-xs font-extrabold text-emerald-300">Local ABIERTO (recibiendo pedidos)</span>
+            </div>
+            <button id="btn-store-status" onclick="toggleStoreOpen()"
+              class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-[10px] font-black uppercase transition">
+              Cerrar Local
+            </button>
+          </div>
+
+          <!-- PESTAÑAS EN CURSO / COMPLETADOS -->
+          <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <button id="ktab-activas" onclick="switchKitchenTab('activas')"
+              class="py-1.5 px-2 rounded-lg text-[11px] font-black transition flex items-center justify-center gap-1.5">
+              <span>En Curso</span>
+              <span id="kcount-activas" class="px-1.5 py-0.5 rounded-full text-[9px] bg-slate-950/40">0</span>
+            </button>
+            <button id="ktab-completadas" onclick="switchKitchenTab('completadas')"
+              class="py-1.5 px-2 rounded-lg text-[11px] font-extrabold transition flex items-center justify-center gap-1.5">
+              <span>Completados</span>
+              <span id="kcount-completadas" class="px-1.5 py-0.5 rounded-full text-[9px] bg-slate-800">0</span>
+            </button>
           </div>
         </div>
 
@@ -469,14 +546,14 @@
     </main>
 
     <footer class="px-4 py-2.5 bg-slate-900/70 border-t border-slate-800 text-center text-[10px] text-slate-500">
-      Aranda Ven • Matriz Contable, Reportes por Fecha y GPS en Vivo (Firebase)
+      Aranda Ven • Plataforma Blindada • 3 Billeteras Split, Semáforo Antifraude, Chat y GPS en Vivo
     </footer>
   </div>
 
   <!-- TOAST DE NOTIFICACIÓN -->
   <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden max-w-sm w-[92%] bg-emerald-500 text-slate-950 font-extrabold text-xs px-4 py-3 rounded-2xl shadow-2xl text-center"></div>
 
-  <!-- LIBRERÍAS: LEAFLET (MAPA GRATUITO) + FIREBASE -->
+  <!-- LIBRERÍAS: LEAFLET + FIREBASE -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -494,7 +571,6 @@
       appId: "1:684532870834:web:1d2a2ca5220018abb5e3ab"
     };
 
-    // Coordenadas de referencia (Aranda de Duero, C.C. El Campo y Fuentespina)
     const COORDS = {
       aranda: [41.6704, -3.6892],
       bk: [41.6822, -3.6942],
@@ -510,13 +586,25 @@
       qty: 1,
       currentView: 'cliente',
       lockedRole: null,
+      kitchenTab: 'activas',
       orders: [],
       db: null,
       connected: false,
       knownOrderIds: new Set(),
+      prevRestStatus: {},
       initialLoadDone: false,
       selectedAdminOrderId: null,
       draftInputs: {},
+      draftStars: {},
+      draftClaimPhotos: {},
+      openClaimOrders: {},
+      storeConfig: {
+        isOpen: true,
+        updatedAtMs: 0
+      },
+      shiftActive: false,
+      audioCtx: null,
+      wakeLock: null,
       filterPreset: 'hoy',
       dateFrom: '',
       dateTo: '',
@@ -555,6 +643,13 @@
 
     function eurPlain(n) {
       return Number(n || 0).toFixed(2).replace('.', ',');
+    }
+
+    function getOrderShortNum(ord) {
+      if (ord && ord.orderNum) return String(ord.orderNum);
+      const idStr = String((ord && ord.id) || '000');
+      const m = idStr.match(/(\d+)/);
+      return m ? m[1] : idStr;
     }
 
     function toYmd(dateObj) {
@@ -600,6 +695,11 @@
       return `${d}/${m}/${y}`;
     }
 
+    function fmtClock(ms) {
+      if (!ms) return '';
+      return new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    }
+
     function fmtDuration(startMs, endMs) {
       if (!startMs) return '—';
       const end = endMs || Date.now();
@@ -627,31 +727,7 @@
       }`;
       el.classList.remove('hidden');
       clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3800);
-    }
-
-    function playBeep() {
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(880, ctx.currentTime);
-        osc.frequency.setValueAtTime(1174, ctx.currentTime + 0.12);
-        gain.gain.setValueAtTime(0.15, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.35);
-      } catch (e) {}
-    }
-
-    function testBeep() {
-      playBeep();
-      showToast('Sonido de alerta activado');
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 4200);
     }
 
     function saveDraft(id, val) {
@@ -659,7 +735,123 @@
     }
 
     // =========================================================================
-    // FILTRO DE FECHAS Y EXPORTACIÓN CSV / EXCEL (ADMIN)
+    // MOTOR DE ALARMA SONORA EN BUCLE + VIBRACIÓN + PANTALLA ACTIVA (WAKE LOCK)
+    // =========================================================================
+    function ensureAudioCtx() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!state.audioCtx) state.audioCtx = new AudioCtx();
+      if (state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume().catch(() => {});
+      }
+      return state.audioCtx;
+    }
+
+    function playUrgentAlarm() {
+      try {
+        const ctx = ensureAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const freqs = [880, 1175, 880, 1320];
+        freqs.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + idx * 0.14);
+          gain.gain.setValueAtTime(0.32, now + idx * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.13);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.14);
+          osc.stop(now + idx * 0.14 + 0.14);
+        });
+        if (navigator.vibrate) navigator.vibrate([260, 120, 260]);
+      } catch (e) {}
+    }
+
+    function playSuccessChime() {
+      try {
+        const ctx = ensureAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [523, 659, 784, 1046].forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.22, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.18);
+        });
+        if (navigator.vibrate) navigator.vibrate([120, 80, 180]);
+      } catch (e) {}
+    }
+
+    async function requestScreenWakeLock() {
+      try {
+        if ('wakeLock' in navigator && !state.wakeLock) {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+          state.wakeLock.addEventListener('release', () => { state.wakeLock = null; });
+        }
+      } catch (e) {}
+    }
+
+    function updateShiftBannersUi() {
+      const kBanner = document.getElementById('kitchen-shift-banner');
+      const kBtn = document.getElementById('btn-kitchen-shift');
+      const dBanner = document.getElementById('driver-shift-banner');
+      const dBtn = document.getElementById('btn-driver-shift');
+      const hBtn = document.getElementById('btn-header-sound');
+
+      if (state.shiftActive) {
+        if (kBanner) kBanner.className = 'bg-emerald-500/15 border border-emerald-500/40 rounded-2xl p-3 flex items-center justify-between gap-2';
+        if (kBtn) {
+          kBtn.textContent = '✓ Turno Activo';
+          kBtn.className = 'px-3 py-2 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-emerald-300 font-black text-[10px] uppercase shrink-0';
+        }
+        if (dBanner) dBanner.className = 'bg-emerald-500/15 border border-emerald-500/40 rounded-2xl p-3 flex items-center justify-between gap-2';
+        if (dBtn) {
+          dBtn.textContent = '✓ Turno Activo';
+          dBtn.className = 'px-3 py-2 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-emerald-300 font-black text-[10px] uppercase shrink-0';
+        }
+        if (hBtn) {
+          hBtn.innerHTML = '<i class="fa-solid fa-volume-high text-emerald-400"></i><span class="hidden sm:inline text-[10px] text-emerald-300">Activa</span>';
+        }
+      }
+    }
+
+    async function activateShiftAudio() {
+      state.shiftActive = true;
+      ensureAudioCtx();
+      playUrgentAlarm();
+      await requestScreenWakeLock();
+      updateShiftBannersUi();
+      showToast('🔔 Alarma en bucle, vibración y pantalla activa habilitadas');
+    }
+
+    // Bucle cada 3 segundos: suena insistentemente hasta que Cocina dé "Ejecútese" o Chofer "Acepte"
+    setInterval(() => {
+      if (!state.shiftActive || !state.connected) return;
+      if (state.currentView === 'restaurante') {
+        const hasPending = state.orders.some(o => !o.cancelled && o.restaurantStatus === 'pendiente');
+        if (hasPending) playUrgentAlarm();
+      } else if (state.currentView === 'conductor') {
+        const hasPending = state.orders.some(o => !o.cancelled && o.driverStatus === 'pendiente');
+        if (hasPending) playUrgentAlarm();
+      }
+    }, 3000);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && state.shiftActive) {
+        requestScreenWakeLock();
+      }
+    });
+
+    // =========================================================================
+    // FILTRO DE FECHAS, CORTE SEMANAL Y EXPORTACIÓN CSV / EXCEL (ADMIN)
     // =========================================================================
     function updatePresetButtonsUi() {
       const presets = ['hoy', 'ayer', '7d', '15d', 'mes', 'todo'];
@@ -762,6 +954,47 @@
       });
     }
 
+    async function runWeeklySettlement() {
+      if (!state.db) return;
+      const eligible = getFilteredAdminOrders().filter(o =>
+        !o.cancelled && o.driverStatus === 'entregado' && o.settlementStatus !== 'liquidado'
+      );
+      if (eligible.length === 0) {
+        showToast('No hay órdenes entregadas pendientes de liquidación bancaria en este período', true);
+        return;
+      }
+
+      const sumRest = eligible.reduce((a, o) => a + Number(o.foodTotal || 0), 0);
+      const sumDrv = eligible.reduce((a, o) => a + (Number(o.deliveryFee || 0) - Number(o.driverPenalty || 0)), 0);
+      const sumApp = eligible.reduce((a, o) => a + Number(o.appFee || 0), 0);
+
+      const ok = confirm(
+        `¿Registrar Corte Semanal IBAN para ${eligible.length} orden(es)?\n\n` +
+        `• Restaurante: ${eur(sumRest)}\n` +
+        `• Chofer (neto): ${eur(sumDrv)}\n` +
+        `• App Aranda Ven: ${eur(sumApp)}\n\n` +
+        `Se marcarán como "Liquidado IBAN" en la Matriz Contable.`
+      );
+      if (!ok) return;
+
+      try {
+        const batch = state.db.batch();
+        const now = Date.now();
+        eligible.forEach(o => {
+          batch.update(state.db.collection('ordenes_prueba').doc(o.id), {
+            settlementStatus: 'liquidado',
+            settledAtMs: now
+          });
+        });
+        await batch.commit();
+        playSuccessChime();
+        showToast(`🏦 Corte semanal registrado (${eligible.length} órdenes liquidadas)`);
+      } catch (err) {
+        console.error(err);
+        showToast('Error registrando corte semanal', true);
+      }
+    }
+
     function csvCell(val) {
       const s = String(val ?? '');
       if (s.includes(';') || s.includes('"') || s.includes('\n')) {
@@ -779,69 +1012,90 @@
 
       const headers = [
         'Orden',
+        'Numero Corto',
         'Fecha',
         'Hora',
         'Cliente',
         'Destino',
         'Total Cliente (EUR)',
         'Restaurante (EUR)',
-        'Chofer (EUR)',
+        'Chofer Neto (EUR)',
+        'Descuento Chofer (EUR)',
         'App (EUR)',
-        'Estado Liquidacion',
+        'Estado Financiero',
         'Estado Cocina',
         'Estado Chofer',
-        'Tiempo Puerta a Puerta'
+        'Tiempo Puerta a Puerta',
+        'Estrellas Chofer',
+        'Estrellas Restaurante',
+        'Incidencia / Reclamo'
       ];
 
       let sumTotal = 0;
       let sumRest = 0;
       let sumDriver = 0;
+      let sumPenalty = 0;
       let sumApp = 0;
 
       const rows = list.map(ord => {
-        const tot = Number(ord.total || 0);
-        const rest = Number(ord.foodTotal || 0);
-        const drv = Number(ord.deliveryFee || 0);
-        const app = Number(ord.appFee || 0);
+        const cancelled = Boolean(ord.cancelled);
+        const tot = cancelled ? 0 : Number(ord.total || 0);
+        const rest = cancelled ? 0 : Number(ord.foodTotal || 0);
+        const pen = cancelled ? 0 : Number(ord.driverPenalty || 0);
+        const drvNet = cancelled ? 0 : (Number(ord.deliveryFee || 0) - pen);
+        const app = cancelled ? 0 : Number(ord.appFee || 0);
+
         sumTotal += tot;
         sumRest += rest;
-        sumDriver += drv;
+        sumDriver += drvNet;
+        sumPenalty += pen;
         sumApp += app;
 
-        const liq = ord.driverStatus === 'entregado' ? 'Acreditado' : 'Retenido (PIN)';
-        const dur = ord.tDeliveredMs ? fmtDuration(ord.createdAtMs, ord.tDeliveredMs) : 'En curso';
+        let finStatus = 'Retenido (en curso)';
+        if (cancelled) finStatus = 'Anulado (0,00 EUR)';
+        else if (ord.settlementStatus === 'liquidado') finStatus = 'Liquidado IBAN';
+        else if (pen > 0) finStatus = 'Ajuste aplicado';
+        else if (ord.driverStatus === 'entregado') finStatus = 'En billetera (corte sem.)';
+
+        const dur = cancelled ? 'Anulada' : (ord.tDeliveredMs ? fmtDuration(ord.createdAtMs, ord.tDeliveredMs) : 'En curso');
+        const notes = [];
+        if (cancelled) notes.push('Cancelada: ' + (ord.cancelReason || ''));
+        if (ord.penaltyReason) notes.push('Desc. chofer: ' + ord.penaltyReason);
+        if (ord.customerClaim && ord.customerClaim.reason) notes.push('Reclamo: ' + ord.customerClaim.reason);
+        if (ord.kitchenAlert && ord.kitchenAlert.type) notes.push('Cocina: ' + ord.kitchenAlert.type);
+        if (ord.driverAlert && ord.driverAlert.reason) notes.push('Chofer: ' + ord.driverAlert.reason);
 
         return [
           ord.id,
+          '#' + getOrderShortNum(ord),
           fmtFullDate(ord.createdAtMs),
           ord.createdAtText || '',
           ord.customerName || '',
           ord.destination || '',
           eurPlain(tot),
           eurPlain(rest),
-          eurPlain(drv),
+          eurPlain(drvNet),
+          eurPlain(pen),
           eurPlain(app),
-          liq,
+          finStatus,
           ord.restaurantStatus || '',
           ord.driverStatus || '',
-          dur
+          dur,
+          ord.rating ? ord.rating.driverStars : '',
+          ord.rating ? ord.rating.restaurantStars : '',
+          notes.join(' | ')
         ].map(csvCell).join(';');
       });
 
       const totalRow = [
-        `TOTALES (${list.length} ordenes)`,
-        '',
-        '',
-        '',
-        '',
+        `TOTALES (${list.length} registros)`,
+        '', '', '', '', '',
         eurPlain(sumTotal),
         eurPlain(sumRest),
         eurPlain(sumDriver),
+        eurPlain(sumPenalty),
         eurPlain(sumApp),
-        '',
-        '',
-        '',
-        ''
+        '', '', '', '', '', '', ''
       ].map(csvCell).join(';');
 
       const csvContent = '\uFEFF' + [headers.map(csvCell).join(';'), ...rows, totalRow].join('\r\n');
@@ -860,18 +1114,17 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      showToast(`Reporte descargado (${list.length} ${list.length === 1 ? 'orden' : 'órdenes'})`);
+      showToast(`Reporte CSV descargado (${list.length} registros)`);
     }
 
     // =========================================================================
-    // VISTAS Y ROLES
+    // VISTAS, PESTAÑAS DE COCINA Y ESTADO ABIERTO / CERRADO
     // =========================================================================
     function switchView(viewName) {
       const valid = ['cliente', 'admin', 'conductor', 'restaurante'];
       if (!valid.includes(viewName)) viewName = 'cliente';
       state.currentView = viewName;
 
-      // Ampliar el contenedor en Admin para ver el filtro y la Matriz Contable cómodos en laptop
       const shell = document.getElementById('app-shell');
       if (shell) {
         shell.classList.toggle('max-w-2xl', viewName === 'admin');
@@ -894,14 +1147,71 @@
         cliente: 'Cliente',
         admin: 'Admin',
         conductor: 'Conductor (ES)',
-        restaurante: 'Restaurante (ES)'
+        restaurante: 'Cocina (ES)'
       };
       document.getElementById('role-badge').textContent = labels[viewName] || 'En Vivo';
 
       if (viewName === 'admin' || viewName === 'cliente') {
-        setTimeout(() => {
-          updateMapForRole(viewName);
-        }, 140);
+        setTimeout(() => updateMapForRole(viewName), 140);
+      }
+    }
+
+    function switchKitchenTab(tab) {
+      state.kitchenTab = tab === 'completadas' ? 'completadas' : 'activas';
+      renderAll();
+    }
+
+    async function toggleStoreOpen() {
+      if (!state.db) return;
+      const nextOpen = !state.storeConfig.isOpen;
+      try {
+        await state.db.collection('perfiles_prueba').doc('estado_restaurante').set({
+          isOpen: nextOpen,
+          updatedAtMs: Date.now()
+        });
+        showToast(nextOpen ? '🟢 Local ABIERTO — Recibiendo pedidos' : '🔴 Local CERRADO — Nuevos pedidos pausados');
+      } catch (err) {
+        console.error(err);
+        showToast('No se pudo cambiar el estado del local', true);
+      }
+    }
+
+    function updateStoreStatusUi() {
+      const isOpen = state.storeConfig.isOpen !== false;
+
+      // Cocina
+      const dot = document.getElementById('store-status-dot');
+      const lbl = document.getElementById('store-status-label');
+      const btn = document.getElementById('btn-store-status');
+      if (dot) dot.className = `w-2.5 h-2.5 rounded-full ${isOpen ? 'bg-emerald-400' : 'bg-rose-500'}`;
+      if (lbl) {
+        lbl.textContent = isOpen ? 'Local ABIERTO (recibiendo pedidos)' : 'Local CERRADO (pedidos pausados)';
+        lbl.className = `text-xs font-extrabold ${isOpen ? 'text-emerald-300' : 'text-rose-300'}`;
+      }
+      if (btn) {
+        btn.textContent = isOpen ? 'Cerrar Local' : 'Abrir Local';
+        btn.className = isOpen
+          ? 'px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 text-[10px] font-black uppercase transition'
+          : 'px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[10px] font-black uppercase transition';
+      }
+
+      // Admin pill
+      const adminPill = document.getElementById('admin-store-pill');
+      if (adminPill) {
+        adminPill.textContent = isOpen ? '● BK Abierto' : '● BK Cerrado';
+        adminPill.className = isOpen
+          ? 'px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-extrabold shrink-0'
+          : 'px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[10px] font-extrabold shrink-0';
+      }
+
+      // Cliente banner + bloqueo de botón
+      const cBanner = document.getElementById('client-closed-banner');
+      const cBtn = document.getElementById('btn-place-order');
+      if (cBanner) cBanner.classList.toggle('hidden', isOpen);
+      if (cBtn) {
+        cBtn.disabled = !isOpen;
+        cBtn.classList.toggle('opacity-40', !isOpen);
+        cBtn.classList.toggle('cursor-not-allowed', !isOpen);
       }
     }
 
@@ -912,7 +1222,7 @@
       document.getElementById('driver-profile-box').classList.toggle('hidden');
     }
 
-    function compressImageFile(file, maxW = 320, quality = 0.65) {
+    function compressImageFile(file, maxW = 360, quality = 0.65) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = reject;
@@ -946,6 +1256,21 @@
       } catch (err) {
         console.error(err);
         showToast('No se pudo leer la foto seleccionada', true);
+      }
+    }
+
+    async function handleClaimPhotoUpload(evt, orderId) {
+      const file = evt.target.files && evt.target.files[0];
+      if (!file) return;
+      try {
+        showToast('Comprimiendo foto de evidencia...');
+        const dataUrl = await compressImageFile(file, 420, 0.65);
+        state.draftClaimPhotos[orderId] = dataUrl;
+        renderAll();
+        showToast('Foto de evidencia cargada');
+      } catch (err) {
+        console.error(err);
+        showToast('No se pudo cargar la foto de evidencia', true);
       }
     }
 
@@ -999,7 +1324,7 @@
     // GPS EN VIVO (ANDROID DEL CONDUCTOR)
     // =========================================================================
     function getActiveDriverOrder() {
-      return state.orders.find(o => o.driverStatus && o.driverStatus !== 'entregado');
+      return state.orders.find(o => !o.cancelled && o.driverStatus && o.driverStatus !== 'entregado' && o.driverStatus !== 'pendiente');
     }
 
     function updateGpsUi(active, text) {
@@ -1053,9 +1378,7 @@
             const points = Array.isArray(activeOrder.routePoints) ? activeOrder.routePoints.slice(-199) : [];
             const lastPt = points[points.length - 1];
             const distLast = lastPt ? haversineKm(lastPt.lat, lastPt.lng, lat, lng) : 999;
-            if (distLast >= 0.015) {
-              points.push({ lat, lng });
-            }
+            if (distLast >= 0.015) points.push({ lat, lng });
 
             await state.db.collection('ordenes_prueba').doc(activeOrder.id).update({
               driverLat: lat,
@@ -1137,15 +1460,13 @@
 
     function computeEtaInfo(ord) {
       if (!ord) return 'Sin pedido en el período';
+      if (ord.cancelled) return 'Orden anulada';
       if (ord.driverStatus === 'entregado') return 'Entregado ✓';
       if (typeof ord.driverLat !== 'number' || typeof ord.driverLng !== 'number') {
         if (ord.driverStatus === 'en_restaurante') return 'Chofer en Burger King';
         return 'Esperando señal GPS del chofer...';
       }
-
-      if (ord.driverStatus === 'en_restaurante') {
-        return 'Chofer esperando en Burger King';
-      }
+      if (ord.driverStatus === 'en_restaurante') return 'Chofer esperando en Burger King';
 
       const target = ord.driverStatus === 'en_ruta_cliente' ? COORDS.fuentespina : COORDS.bk;
       const speedKmh = ord.driverStatus === 'en_ruta_cliente' ? 45 : 30;
@@ -1158,6 +1479,8 @@
     function selectAdminMapOrder(orderId) {
       state.selectedAdminOrderId = orderId;
       updateMapForRole('admin');
+      const mapEl = document.getElementById('admin-map');
+      if (mapEl) mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
       showToast(`Mostrando trazado de ${orderId} en el mapa`);
     }
 
@@ -1169,8 +1492,8 @@
       if (role === 'cliente') {
         ord = state.orders[0] || null;
         const card = document.getElementById('client-map-card');
-        if (card) card.classList.toggle('hidden', !ord);
-        if (!ord) return;
+        if (card) card.classList.toggle('hidden', !ord || Boolean(ord.cancelled));
+        if (!ord || ord.cancelled) return;
       } else {
         const filtered = getFilteredAdminOrders();
         ord = filtered.find(o => o.id === state.selectedAdminOrderId) || filtered[0] || null;
@@ -1187,7 +1510,7 @@
         const titleEl = document.getElementById('admin-map-title');
         if (titleEl) {
           titleEl.innerHTML = ord
-            ? `<i class="fa-solid fa-map-location-dot mr-1"></i> Ruta en Vivo: <span class="text-white">${esc(ord.id)}</span>`
+            ? `<i class="fa-solid fa-map-location-dot mr-1"></i> Ruta en Vivo: <span class="text-white">#${esc(getOrderShortNum(ord))} (${esc(ord.id)})</span>`
             : '<i class="fa-solid fa-map-location-dot mr-1"></i> Mapa de Ruta en Vivo';
         }
       }
@@ -1222,7 +1545,7 @@
     }
 
     // =========================================================================
-    // FLUJO DE ÓRDENES (CLIENTE, RESTAURANTE, CONDUCTOR, ADMIN)
+    // FLUJO PRINCIPAL DE ÓRDENES (CON CANDADOS ANTIFRAUDE Y CONTINGENCIAS)
     // =========================================================================
     function changeQty(delta) {
       state.qty = Math.max(1, Math.min(10, state.qty + delta));
@@ -1239,6 +1562,11 @@
         showToast('Esperando conexión con Firebase...', true);
         return;
       }
+      if (state.storeConfig.isOpen === false) {
+        showToast('El restaurante está cerrado temporalmente', true);
+        return;
+      }
+
       const btn = document.getElementById('btn-place-order');
       btn.disabled = true;
       btn.classList.add('opacity-60');
@@ -1246,19 +1574,26 @@
       try {
         const customerName = (document.getElementById('customer-name').value || '').trim() || 'Nemesio Santos';
         const destination = (document.getElementById('customer-destination').value || '').trim() || 'Fuentespina';
-        const wiseAccount = (document.getElementById('wise-account').value || '').trim() || 'CTA-BK-PRUEBA';
+        const wiseAccount = (document.getElementById('wise-account').value || '').trim() || 'SPLIT-AV-DEMO';
         const rawCard = (document.getElementById('sim-card-number').value || '4242').replace(/\s+/g, '');
         const cardLast4 = rawCard.slice(-4) || '4242';
 
-        const orderId = 'ARV-' + Math.floor(100 + Math.random() * 900);
-        const bkCodeNum = String(Math.floor(100 + Math.random() * 900));
+        const orderNum = String(Math.floor(100 + Math.random() * 900));
+        const orderId = 'ARV-' + orderNum;
+        // Código secreto de mostrador distinto del número de orden para blindaje real
+        let bkCodeNum = String(Math.floor(100 + Math.random() * 900));
+        if (bkCodeNum === orderNum) bkCodeNum = String(((Number(orderNum) + 137) % 899) + 100);
         const bkCode = 'BK-' + bkCodeNum;
         const pin = String(Math.floor(1000 + Math.random() * 9000));
+
         const foodTotal = state.qty * COMBO_PRICE;
         const total = foodTotal + DELIVERY_FEE + APP_FEE;
+        const now = Date.now();
+        const pickupEst = fmtClock(now + 12 * 60000);
 
         const order = {
           id: orderId,
+          orderNum,
           customerName,
           destination,
           wiseAccount,
@@ -1272,17 +1607,22 @@
           bkCode,
           bkCodeNum,
           pin,
-          restaurantStatus: 'pendiente',
-          driverStatus: 'pendiente',
-          createdAtMs: Date.now(),
-          createdAtText: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          estimatedPickupText: pickupEst,
+          restaurantStatus: 'pendiente', // pendiente -> preparando -> listo -> entregado_chofer (automático al validar chofer)
+          driverStatus: 'pendiente',     // pendiente -> en_camino_restaurante -> en_restaurante -> en_ruta_cliente -> entregado
+          settlementStatus: 'retenido',  // retenido | en_billetera | liquidado | anulado
+          cancelled: false,
+          driverPenalty: 0,
+          chatMessages: [],
+          createdAtMs: now,
+          createdAtText: new Date(now).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
           routePoints: []
         };
 
         await state.db.collection('ordenes_prueba').doc(orderId).set(order);
         state.selectedAdminOrderId = orderId;
-        playBeep();
-        showToast(`¡Pago simulado aprobado! Pedido ${orderId} enviado. Tu PIN es #${pin}`);
+        playSuccessChime();
+        showToast(`¡Pago aprobado! Orden #${orderNum} enviada. Tu PIN secreto es #${pin}`);
       } catch (err) {
         console.error(err);
         showToast('Error al enviar a Firebase: ' + (err.message || 'revisa tu conexión'), true);
@@ -1297,19 +1637,73 @@
       const patch = { restaurantStatus: nextStatus };
       if (nextStatus === 'preparando') patch.tRestAcceptedMs = Date.now();
       if (nextStatus === 'listo') patch.tRestReadyMs = Date.now();
-      if (nextStatus === 'entregado_chofer') patch.tRestHandoverMs = Date.now();
 
       try {
         await state.db.collection('ordenes_prueba').doc(orderId).update(patch);
         const msgs = {
           preparando: `Ejecútese dado a ${orderId} — preparando en cocina`,
-          listo: `Orden ${orderId} lista en mostrador para el chofer`,
-          entregado_chofer: `Entrega al conductor registrada para ${orderId}`
+          listo: `Orden ${orderId} lista en mostrador. Espera luz VERDE del chofer antes de entregar.`
         };
         showToast(msgs[nextStatus] || 'Estado actualizado');
       } catch (err) {
         console.error(err);
         showToast('Error actualizando estado en cocina', true);
+      }
+    }
+
+    async function cancelOrderFromKitchen(orderId) {
+      if (!state.db) return;
+      const choice = prompt(
+        `¿Motivo de cancelación para ${orderId}?\n\n` +
+        `1 = Falta de ingredientes / stock agotado\n` +
+        `2 = Solicitud del cliente\n` +
+        `O escribe otro motivo:`
+      );
+      if (choice === null) return;
+      let reason = choice.trim();
+      if (reason === '1' || !reason) reason = 'Falta de ingredientes / stock agotado';
+      else if (reason === '2') reason = 'Cancelado a solicitud del cliente';
+
+      try {
+        await state.db.collection('ordenes_prueba').doc(orderId).update({
+          cancelled: true,
+          cancelReason: reason,
+          cancelledBy: 'Restaurante',
+          cancelledAtMs: Date.now(),
+          settlementStatus: 'anulado'
+        });
+        showToast(`Orden ${orderId} anulada (0,00 € en matriz • reembolso automático al cliente)`);
+      } catch (err) {
+        console.error(err);
+        showToast('Error anulando la orden', true);
+      }
+    }
+
+    async function reportKitchenAlert(orderId, type) {
+      if (!state.db) return;
+      const ord = state.orders.find(o => o.id === orderId);
+      const isRobbery = type === 'robo_bolsa';
+      const label = isRobbery
+        ? '🚨 ROBO / RETIRO SIN VALIDAR EN MOSTRADOR'
+        : '⏱️ CHOFER RETRASADO — Comida enfriándose en mostrador';
+
+      if (!confirm(`¿Enviar alerta inmediata al Administrador por ${orderId}?\n\n${label}`)) return;
+
+      try {
+        await state.db.collection('ordenes_prueba').doc(orderId).update({
+          kitchenAlert: {
+            type,
+            label,
+            resolved: false,
+            driverName: (ord && ord.driverInfo && ord.driverInfo.name) || 'Sin asignar',
+            createdAtMs: Date.now()
+          }
+        });
+        playUrgentAlarm();
+        showToast(isRobbery ? '🚨 Alerta de robo enviada al Administrador con datos del chofer' : '⏱️ Solicitud de relevo enviada al Administrador');
+      } catch (err) {
+        console.error(err);
+        showToast('Error enviando alerta', true);
       }
     }
 
@@ -1319,6 +1713,7 @@
         await state.db.collection('ordenes_prueba').doc(orderId).update({
           driverStatus: 'en_camino_restaurante',
           tDriverAcceptedMs: Date.now(),
+          driverAlert: null,
           driverInfo: {
             name: state.driverProfile.name || 'Luis Ángel Rozas',
             vehicle: state.driverProfile.vehicle || 'Vehículo Aranda Ven',
@@ -1340,7 +1735,7 @@
           driverStatus: 'en_restaurante',
           tDriverArrivedBkMs: Date.now()
         });
-        showToast(`Llegada a Burger King registrada (${orderId}). Cronometrando espera.`);
+        showToast(`Llegada a Burger King registrada (${orderId}). Pide el código secreto en mostrador.`);
       } catch (err) {
         console.error(err);
         showToast('Error registrando llegada a Burger King', true);
@@ -1356,7 +1751,7 @@
       const rawVal = ((inputEl ? inputEl.value : state.draftInputs[inputId]) || '').trim().toUpperCase().replace('BK-', '');
 
       if (ord.bkCodeNum && rawVal !== String(ord.bkCodeNum)) {
-        showToast(`Código incorrecto. Confirma los 3 dígitos de mostrador (${ord.bkCode}).`, true);
+        showToast('Código incorrecto. Pide los 3 dígitos exactos al empleado de Burger King.', true);
         return;
       }
 
@@ -1364,12 +1759,13 @@
         await state.db.collection('ordenes_prueba').doc(orderId).update({
           driverStatus: 'en_ruta_cliente',
           restaurantStatus: 'entregado_chofer',
-          tDriverPickedUpMs: Date.now()
+          tDriverPickedUpMs: Date.now(),
+          tRestHandoverMs: Date.now()
         });
         delete state.draftInputs[inputId];
         startGpsTracking(true);
-        playBeep();
-        showToast(`¡Retiro validado (${ord.bkCode})! En ruta hacia Fuentespina.`);
+        playSuccessChime();
+        showToast(`🟢 ¡Retiro validado! Cocina recibió luz verde. En ruta a Fuentespina.`);
       } catch (err) {
         console.error(err);
         showToast('Error validando retiro en restaurante', true);
@@ -1393,14 +1789,322 @@
         await state.db.collection('ordenes_prueba').doc(orderId).update({
           driverStatus: 'entregado',
           restaurantStatus: 'entregado_chofer',
+          settlementStatus: 'en_billetera',
           tDeliveredMs: Date.now()
         });
         delete state.draftInputs[inputId];
-        playBeep();
-        showToast(`¡Entrega ${orderId} completada! +${eur(ord.deliveryFee)} acreditados`);
+        playSuccessChime();
+        showToast(`¡Entrega ${orderId} completada! +${eur(ord.deliveryFee)} acreditados en billetera`);
       } catch (err) {
         console.error(err);
         showToast('Error al confirmar la entrega', true);
+      }
+    }
+
+    async function reportDriverEmergency(orderId) {
+      if (!state.db) return;
+      const choice = prompt(
+        `¿Qué imprevisto ocurrió en la ruta de ${orderId}?\n\n` +
+        `1 = Avería / Pinchazo del vehículo\n` +
+        `2 = Accidente / Tráfico bloqueado\n` +
+        `3 = Imprevisto personal — Necesito relevo\n` +
+        `O escribe el motivo:`
+      );
+      if (choice === null) return;
+      let reason = choice.trim();
+      if (reason === '1' || !reason) reason = 'Avería / Pinchazo del vehículo';
+      else if (reason === '2') reason = 'Accidente / Tráfico bloqueado';
+      else if (reason === '3') reason = 'Imprevisto personal — Solicita relevo';
+
+      const ord = state.orders.find(o => o.id === orderId);
+      try {
+        await state.db.collection('ordenes_prueba').doc(orderId).update({
+          driverAlert: {
+            reason,
+            resolved: false,
+            lat: (ord && ord.driverLat) || (state.lastGpsPoint && state.lastGpsPoint.lat) || null,
+            lng: (ord && ord.driverLng) || (state.lastGpsPoint && state.lastGpsPoint.lng) || null,
+            createdAtMs: Date.now()
+          }
+        });
+        playUrgentAlarm();
+        showToast('🚨 Imprevisto reportado al Administrador con tu ubicación GPS');
+      } catch (err) {
+        console.error(err);
+        showToast('Error reportando imprevisto', true);
+      }
+    }
+
+    // =========================================================================
+    // CHAT EN VIVO CLIENTE ↔ CHOFER
+    // =========================================================================
+    async function sendChatMessage(orderId, senderRole, presetText = null) {
+      if (!state.db) return;
+      const ord = state.orders.find(o => o.id === orderId);
+      if (!ord) return;
+
+      const inputId = `chat-${senderRole}-${orderId}`;
+      const inputEl = document.getElementById(inputId);
+      const text = (presetText !== null ? presetText : (inputEl ? inputEl.value : state.draftInputs[inputId]) || '').trim();
+      if (!text) return;
+
+      const msgs = Array.isArray(ord.chatMessages) ? ord.chatMessages.slice(-29) : [];
+      msgs.push({
+        sender: senderRole, // 'cliente' | 'chofer'
+        text,
+        ts: Date.now(),
+        timeText: fmtClock(Date.now())
+      });
+
+      try {
+        await state.db.collection('ordenes_prueba').doc(orderId).update({ chatMessages: msgs });
+        delete state.draftInputs[inputId];
+        if (inputEl) inputEl.value = '';
+      } catch (err) {
+        console.error(err);
+        showToast('No se pudo enviar el mensaje', true);
+      }
+    }
+
+    function renderChatBox(ord, role) {
+      const msgs = Array.isArray(ord.chatMessages) ? ord.chatMessages : [];
+      const inputId = `chat-${role}-${ord.id}`;
+      const quickReplies = role === 'chofer'
+        ? ['Estoy afuera', '¿Cuál es el portal?', 'Llego en 2 min', 'Ya retiré tu pedido']
+        : ['Es el portal blanco', 'Toca el timbre', 'Ya bajo a recibirte'];
+
+      return `
+        <div class="bg-slate-950/90 border border-sky-500/30 rounded-xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <p class="text-[10px] font-black uppercase tracking-wider text-sky-400">
+              <i class="fa-solid fa-comments mr-1"></i> Chat Privado ${role === 'chofer' ? 'con el Cliente' : 'con tu Conductor'}
+            </p>
+            <span class="text-[9px] text-slate-500">Sin exponer teléfonos</span>
+          </div>
+
+          <div class="max-h-32 overflow-y-auto space-y-1.5 pr-1">
+            ${msgs.length === 0
+              ? '<p class="text-[10px] text-slate-500 text-center py-1.5">Sin mensajes aún. Usa los botones rápidos o escribe abajo.</p>'
+              : msgs.map(m => {
+                  const mine = m.sender === role;
+                  return `
+                    <div class="flex ${mine ? 'justify-end' : 'justify-start'}">
+                      <div class="max-w-[82%] px-2.5 py-1.5 rounded-xl text-[11px] ${
+                        mine ? 'bg-sky-500/25 border border-sky-400/40 text-white' : 'bg-slate-800 border border-slate-700 text-slate-200'
+                      }">
+                        <p>${esc(m.text)}</p>
+                        <p class="text-[8px] text-slate-400 text-right mt-0.5">${mine ? 'Tú' : (m.sender === 'chofer' ? 'Chofer' : 'Cliente')} • ${esc(m.timeText || '')}</p>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+          </div>
+
+          <div class="flex flex-wrap gap-1">
+            ${quickReplies.map(q => `
+              <button onclick="sendChatMessage('${esc(ord.id)}', '${role}', '${esc(q)}')"
+                class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-sky-200 transition">
+                ${esc(q)}
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="flex gap-1.5">
+            <input id="${esc(inputId)}" type="text" placeholder="Escribe un mensaje..."
+              value="${esc(state.draftInputs[inputId] || '')}"
+              oninput="saveDraft('${esc(inputId)}', this.value)"
+              onkeydown="if(event.key==='Enter') sendChatMessage('${esc(ord.id)}', '${role}')"
+              class="flex-1 bg-slate-900 border border-slate-700 focus:border-sky-400 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none" />
+            <button onclick="sendChatMessage('${esc(ord.id)}', '${role}')"
+              class="px-3 py-1.5 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs transition">
+              <i class="fa-solid fa-paper-plane"></i>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // RESEÑAS (1-5 ESTRELLAS) Y RECLAMOS CON FOTO (CLIENTE)
+    // =========================================================================
+    function setDraftStar(orderId, target, val) {
+      if (!state.draftStars[orderId]) state.draftStars[orderId] = { driver: 5, restaurant: 5 };
+      state.draftStars[orderId][target] = val;
+      renderAll();
+    }
+
+    async function submitOrderRating(orderId) {
+      if (!state.db) return;
+      const stars = state.draftStars[orderId] || { driver: 5, restaurant: 5 };
+      const commentId = 'review-comment-' + orderId;
+      const comment = (state.draftInputs[commentId] || '').trim();
+
+      try {
+        await state.db.collection('ordenes_prueba').doc(orderId).update({
+          rating: {
+            driverStars: stars.driver,
+            restaurantStars: stars.restaurant,
+            comment,
+            createdAtMs: Date.now()
+          }
+        });
+        delete state.draftInputs[commentId];
+        playSuccessChime();
+        showToast('⭐ ¡Gracias por tu calificación! Ya quedó registrada.');
+      } catch (err) {
+        console.error(err);
+        showToast('Error guardando calificación', true);
+      }
+    }
+
+    function toggleClaimForm(orderId) {
+      state.openClaimOrders[orderId] = !state.openClaimOrders[orderId];
+      renderAll();
+    }
+
+    async function submitCustomerClaim(orderId) {
+      if (!state.db) return;
+      const reasonEl = document.getElementById('claim-reason-' + orderId);
+      const reason = reasonEl ? reasonEl.value : 'Faltó un artículo en el pedido';
+      const noteId = 'claim-note-' + orderId;
+      const note = (state.draftInputs[noteId] || '').trim();
+      const photo = state.draftClaimPhotos[orderId] || '';
+
+      if (!photo && reason !== 'El pedido nunca llegó') {
+        showToast('Sube una foto como evidencia para procesar tu reembolso', true);
+        return;
+      }
+
+      try {
+        await state.db.collection('ordenes_prueba').doc(orderId).update({
+          customerClaim: {
+            reason,
+            note,
+            photo,
+            status: 'pendiente',
+            createdAtMs: Date.now()
+          }
+        });
+        delete state.draftInputs[noteId];
+        delete state.draftClaimPhotos[orderId];
+        state.openClaimOrders[orderId] = false;
+        showToast('Reclamo con evidencia enviado a Soporte Aranda Ven');
+      } catch (err) {
+        console.error(err);
+        showToast('Error enviando el reclamo', true);
+      }
+    }
+
+    // =========================================================================
+    // ACCIONES DE SOPORTE, DESTRANQUE, REASIGNACIÓN Y DESCUENTO (ADMIN)
+    // =========================================================================
+    async function adminReassignDriver(orderId) {
+      if (!state.db) return;
+      if (!confirm(`¿Liberar el pedido ${orderId} y reasignarlo a otro conductor disponible?`)) return;
+      try {
+        await state.db.collection('ordenes_prueba').doc(orderId).update({
+          driverStatus: 'pendiente',
+          driverInfo: null,
+          driverAlert: null,
+          'kitchenAlert.resolved': true,
+          reassignedAtMs: Date.now()
+        });
+        showToast(`🔄 Orden ${orderId} liberada y disponible para reasignación`);
+      } catch (err) {
+        console.error(err);
+        showToast('Error reasignando orden', true);
+      }
+    }
+
+    async function adminUnlockOrderStep(orderId) {
+      const ord = state.orders.find(o => o.id === orderId);
+      if (!ord || !state.db || ord.cancelled) return;
+
+      let nextPatch = null;
+      let msg = '';
+      if (ord.driverStatus === 'en_restaurante' || ord.driverStatus === 'en_camino_restaurante') {
+        if (!confirm(`¿Destrancar ${orderId} desde Soporte y marcarlo como "Retirado — En ruta al cliente"?`)) return;
+        nextPatch = {
+          driverStatus: 'en_ruta_cliente',
+          restaurantStatus: 'entregado_chofer',
+          tDriverPickedUpMs: Date.now(),
+          tRestHandoverMs: Date.now()
+        };
+        msg = `🔓 Paso de mostrador destrancado en ${orderId}`;
+      } else if (ord.driverStatus === 'en_ruta_cliente') {
+        if (!confirm(`¿Cerrar entrega de ${orderId} manualmente desde Soporte (sin PIN)?`)) return;
+        nextPatch = {
+          driverStatus: 'entregado',
+          restaurantStatus: 'entregado_chofer',
+          settlementStatus: 'en_billetera',
+          tDeliveredMs: Date.now()
+        };
+        msg = `🔓 Entrega cerrada desde Soporte para ${orderId}`;
+      } else {
+        showToast('Esta orden no requiere destranque en este paso');
+        return;
+      }
+
+      try {
+        await state.db.collection('ordenes_prueba').doc(orderId).update(nextPatch);
+        showToast(msg);
+      } catch (err) {
+        console.error(err);
+        showToast('Error destrancando orden', true);
+      }
+    }
+
+    async function adminApplyDriverPenalty(orderId) {
+      const ord = state.orders.find(o => o.id === orderId);
+      if (!ord || !state.db) return;
+
+      const defaultAmt = Number(ord.total || 21.50).toFixed(2);
+      const rawAmt = prompt(
+        `Descuento / Retención en Billetera Chofer para ${orderId}\n\n` +
+        `Monto en euros a descontar (ej. ${defaultAmt} por pérdida/robo de bolsa, u 8.00 por penalización):`,
+        defaultAmt
+      );
+      if (rawAmt === null) return;
+      const amt = parseFloat(rawAmt.replace(',', '.'));
+      if (isNaN(amt) || amt < 0) {
+        showToast('Ingresa un monto numérico válido', true);
+        return;
+      }
+      const reason = prompt('Motivo del descuento (quedará registrado en la auditoría y CSV):', 'Incidencia / Pérdida de pedido') || 'Ajuste administrativo';
+
+      try {
+        await state.db.collection('ordenes_prueba').doc(orderId).update({
+          driverPenalty: amt,
+          penaltyReason: reason,
+          penaltyAtMs: Date.now()
+        });
+        showToast(`Descuento de -${eur(amt)} aplicado a Billetera Chofer en ${orderId}`);
+      } catch (err) {
+        console.error(err);
+        showToast('Error aplicando descuento', true);
+      }
+    }
+
+    async function adminResolveIncident(orderId, kind) {
+      if (!state.db) return;
+      const patch = {};
+      if (kind === 'kitchen') patch['kitchenAlert.resolved'] = true;
+      if (kind === 'driver') patch['driverAlert.resolved'] = true;
+      if (kind === 'claim_refund') {
+        patch['customerClaim.status'] = 'reembolsado';
+        patch['customerClaim.resolvedAtMs'] = Date.now();
+      }
+      if (kind === 'claim_reject') {
+        patch['customerClaim.status'] = 'rechazado';
+        patch['customerClaim.resolvedAtMs'] = Date.now();
+      }
+
+      try {
+        await state.db.collection('ordenes_prueba').doc(orderId).update(patch);
+        showToast('Incidencia actualizada en el expediente');
+      } catch (err) {
+        console.error(err);
+        showToast('Error actualizando incidencia', true);
       }
     }
 
@@ -1422,16 +2126,20 @@
     }
 
     // =========================================================================
-    // ETIQUETAS Y RENDERIZADO
+    // ETIQUETAS Y COMPONENTES VISUALES
     // =========================================================================
-    function restBadge(st) {
+    function restBadge(ord) {
+      if (ord.cancelled) return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">Anulada</span>';
+      const st = ord.restaurantStatus;
       if (st === 'preparando') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">En preparación</span>';
-      if (st === 'listo') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Listo en mostrador</span>';
-      if (st === 'entregado_chofer') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">Entregado al chofer</span>';
+      if (st === 'listo') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-yellow-500/20 text-yellow-300 border border-yellow-500/40">🟡 Listo • Esperando código</span>';
+      if (st === 'entregado_chofer') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">🟢 Retirado confirmado</span>';
       return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-800 text-slate-300 border border-slate-700">Esperando cocina</span>';
     }
 
-    function driverBadge(st) {
+    function driverBadge(ord) {
+      if (ord.cancelled) return '';
+      const st = ord.driverStatus;
       if (st === 'en_camino_restaurante') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-500/20 text-sky-300 border border-sky-500/40">Chofer hacia BK</span>';
       if (st === 'en_restaurante') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">Chofer en BK</span>';
       if (st === 'en_ruta_cliente') return '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">En ruta a Fuentespina</span>';
@@ -1440,7 +2148,7 @@
     }
 
     function renderDriverCardForClient(ord) {
-      if (!ord || ord.driverStatus === 'pendiente') return '';
+      if (!ord || ord.cancelled || ord.driverStatus === 'pendiente') return '';
       const prof = state.driverProfile;
       const name = (ord.driverInfo && ord.driverInfo.name) || prof.name || 'Conductor Aranda Ven';
       const vehicle = (ord.driverInfo && ord.driverInfo.vehicle) || prof.vehicle || 'Vehículo asignado';
@@ -1471,7 +2179,114 @@
       `;
     }
 
+    function renderStarButtons(orderId, target, currentVal) {
+      return [1, 2, 3, 4, 5].map(n => `
+        <button onclick="setDraftStar('${esc(orderId)}', '${target}', ${n})" class="text-lg transition ${n <= currentVal ? 'text-amber-400' : 'text-slate-600'}">
+          <i class="fa-solid fa-star"></i>
+        </button>
+      `).join('');
+    }
+
+    function renderClientPostDelivery(ord) {
+      const stars = state.draftStars[ord.id] || { driver: 5, restaurant: 5 };
+      const commentId = 'review-comment-' + ord.id;
+      const claimOpen = Boolean(state.openClaimOrders[ord.id]);
+      const claimPhoto = state.draftClaimPhotos[ord.id] || '';
+      const claimNoteId = 'claim-note-' + ord.id;
+
+      const ratingHtml = ord.rating
+        ? `
+          <div class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3 text-xs space-y-1">
+            <p class="font-black text-emerald-300"><i class="fa-solid fa-star mr-1"></i> ¡Gracias por calificar tu pedido!</p>
+            <p class="text-slate-300">Chofer: <strong class="text-amber-300">${ord.rating.driverStars}/5 ★</strong> • Restaurante: <strong class="text-amber-300">${ord.rating.restaurantStars}/5 ★</strong></p>
+            ${ord.rating.comment ? `<p class="text-slate-400 italic">"${esc(ord.rating.comment)}"</p>` : ''}
+          </div>
+        `
+        : `
+          <div class="bg-slate-900/90 border border-amber-500/30 rounded-xl p-3 space-y-2.5">
+            <p class="text-[11px] font-black uppercase tracking-wider text-amber-300">
+              <i class="fa-solid fa-star mr-1"></i> Califica tu Experiencia
+            </p>
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-300 font-bold">Conductor:</span>
+              <div class="flex gap-1">${renderStarButtons(ord.id, 'driver', stars.driver)}</div>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-300 font-bold">Restaurante (BK):</span>
+              <div class="flex gap-1">${renderStarButtons(ord.id, 'restaurant', stars.restaurant)}</div>
+            </div>
+            <input id="${esc(commentId)}" type="text" placeholder="Comentario opcional sobre la entrega..."
+              value="${esc(state.draftInputs[commentId] || '')}"
+              oninput="saveDraft('${esc(commentId)}', this.value)"
+              class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+            <button onclick="submitOrderRating('${esc(ord.id)}')"
+              class="w-full py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase transition">
+              Enviar Calificación
+            </button>
+          </div>
+        `;
+
+      const claimHtml = ord.customerClaim
+        ? `
+          <div class="bg-rose-500/10 border border-rose-500/40 rounded-xl p-3 text-xs space-y-1.5">
+            <div class="flex items-center justify-between">
+              <p class="font-black text-rose-300"><i class="fa-solid fa-life-ring mr-1"></i> Reporte registrado</p>
+              <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                ord.customerClaim.status === 'reembolsado' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
+              }">${esc(ord.customerClaim.status || 'en revisión')}</span>
+            </div>
+            <p class="text-slate-200 font-bold">${esc(ord.customerClaim.reason)}</p>
+            ${ord.customerClaim.note ? `<p class="text-slate-400">${esc(ord.customerClaim.note)}</p>` : ''}
+            ${ord.customerClaim.photo ? `<img src="${ord.customerClaim.photo}" alt="Evidencia" class="w-24 h-20 object-cover rounded-lg border border-slate-700 mt-1" />` : ''}
+          </div>
+        `
+        : `
+          <div class="space-y-2">
+            <button onclick="toggleClaimForm('${esc(ord.id)}')"
+              class="w-full py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-rose-500/40 text-rose-300 font-extrabold text-[11px] transition">
+              <i class="fa-solid fa-triangle-exclamation mr-1"></i> ¿Problemas con tu pedido? Solicitar ayuda / reembolso
+            </button>
+            ${claimOpen ? `
+              <div class="bg-slate-950 border border-rose-500/40 rounded-xl p-3 space-y-2.5 text-xs">
+                <label class="block text-[10px] font-extrabold uppercase text-rose-300">Motivo del reclamo</label>
+                <select id="claim-reason-${esc(ord.id)}" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white outline-none">
+                  <option value="Faltó un artículo en el pedido">Faltó un artículo en el pedido</option>
+                  <option value="Me entregaron el pedido equivocado">Me entregaron el pedido equivocado</option>
+                  <option value="La comida llegó fría o mal cocida">La comida llegó fría o mal cocida</option>
+                  <option value="El pedido llegó dañado">El pedido llegó dañado</option>
+                  <option value="El pedido nunca llegó">El pedido nunca llegó</option>
+                </select>
+                <input id="${esc(claimNoteId)}" type="text" placeholder="Explica brevemente qué ocurrió..."
+                  value="${esc(state.draftInputs[claimNoteId] || '')}"
+                  oninput="saveDraft('${esc(claimNoteId)}', this.value)"
+                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+                <div class="flex items-center gap-2">
+                  <label class="flex-1 cursor-pointer py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-center text-[11px] font-extrabold text-amber-300">
+                    <i class="fa-solid fa-camera mr-1"></i> ${claimPhoto ? 'Cambiar foto de evidencia' : 'Subir foto de evidencia'}
+                    <input type="file" accept="image/*" class="hidden" onchange="handleClaimPhotoUpload(event, '${esc(ord.id)}')" />
+                  </label>
+                  ${claimPhoto ? `<img src="${claimPhoto}" alt="Preview" class="w-12 h-10 object-cover rounded-lg border border-emerald-400" />` : ''}
+                </div>
+                <button onclick="submitCustomerClaim('${esc(ord.id)}')"
+                  class="w-full py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-black text-xs uppercase transition">
+                  Enviar Reclamo a Soporte
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+
+      return ratingHtml + claimHtml;
+    }
+
     function renderTimingsBlock(ord) {
+      if (ord.cancelled) {
+        return `
+          <div class="bg-rose-500/10 border border-rose-500/30 rounded-xl p-2.5 text-[11px] text-rose-200">
+            <i class="fa-solid fa-ban mr-1"></i> <strong>Anulada:</strong> ${esc(ord.cancelReason || 'Cancelada por restaurante')}
+          </div>
+        `;
+      }
       const totalHtml = ord.tDeliveredMs
         ? `<span class="text-emerald-400 font-black">${fmtDuration(ord.createdAtMs, ord.tDeliveredMs)}</span>`
         : `<span class="text-amber-300 font-black" data-live-start="${ord.createdAtMs}">${fmtDuration(ord.createdAtMs)}</span>`;
@@ -1502,80 +2317,178 @@
       `;
     }
 
+    function renderAdminAlerts(orders) {
+      const box = document.getElementById('admin-alerts-container');
+      if (!box) return;
+
+      const items = [];
+      orders.forEach(ord => {
+        const shortNum = getOrderShortNum(ord);
+        if (ord.kitchenAlert && !ord.kitchenAlert.resolved) {
+          const isRobbery = ord.kitchenAlert.type === 'robo_bolsa';
+          items.push(`
+            <div class="bg-rose-500/15 border border-rose-500/60 rounded-2xl p-3 space-y-2 critical-alert">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-black text-rose-300">${esc(ord.kitchenAlert.label)} • Orden #${esc(shortNum)}</p>
+                <span class="text-[10px] font-mono text-slate-300">${fmtClock(ord.kitchenAlert.createdAtMs)}</span>
+              </div>
+              <p class="text-[11px] text-slate-200">Chofer involucrado: <strong>${esc(ord.kitchenAlert.driverName)}</strong></p>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="adminReassignDriver('${esc(ord.id)}')" class="px-2.5 py-1.5 rounded-lg bg-sky-500/25 border border-sky-400/50 text-sky-200 text-[10px] font-black">Reasignar Chofer</button>
+                ${isRobbery ? `<button onclick="adminApplyDriverPenalty('${esc(ord.id)}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500 text-white text-[10px] font-black">Descontar de Billetera</button>` : ''}
+                <button onclick="selectAdminMapOrder('${esc(ord.id)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 text-[10px] font-bold">Ver GPS</button>
+                <button onclick="adminResolveIncident('${esc(ord.id)}', 'kitchen')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold">Marcar Resuelta</button>
+              </div>
+            </div>
+          `);
+        }
+
+        if (ord.driverAlert && !ord.driverAlert.resolved) {
+          items.push(`
+            <div class="bg-amber-500/15 border border-amber-400/60 rounded-2xl p-3 space-y-2 critical-alert">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-black text-amber-300">🚧 IMPREVISTO CHOFER EN VÍA • Orden #${esc(shortNum)}</p>
+                <span class="text-[10px] font-mono text-slate-300">${fmtClock(ord.driverAlert.createdAtMs)}</span>
+              </div>
+              <p class="text-[11px] text-white">Motivo: <strong>${esc(ord.driverAlert.reason)}</strong></p>
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="selectAdminMapOrder('${esc(ord.id)}')" class="px-2.5 py-1.5 rounded-lg bg-sky-500/25 border border-sky-400/50 text-sky-200 text-[10px] font-black">Ubicar en Mapa GPS</button>
+                <button onclick="adminReassignDriver('${esc(ord.id)}')" class="px-2.5 py-1.5 rounded-lg bg-amber-400 text-slate-950 text-[10px] font-black">Reasignar Relevo</button>
+                <button onclick="adminResolveIncident('${esc(ord.id)}', 'driver')" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-bold">Resolver</button>
+              </div>
+            </div>
+          `);
+        }
+
+        if (ord.customerClaim && ord.customerClaim.status === 'pendiente') {
+          items.push(`
+            <div class="bg-rose-500/15 border border-rose-400/60 rounded-2xl p-3 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs font-black text-rose-300">📸 RECLAMO CLIENTE • Orden #${esc(shortNum)} (${esc(ord.customerName)})</p>
+                <span class="text-[10px] font-mono text-slate-300">${fmtClock(ord.customerClaim.createdAtMs)}</span>
+              </div>
+              <p class="text-[11px] text-white font-bold">${esc(ord.customerClaim.reason)}</p>
+              ${ord.customerClaim.note ? `<p class="text-[11px] text-slate-300">${esc(ord.customerClaim.note)}</p>` : ''}
+              ${ord.customerClaim.photo ? `<img src="${ord.customerClaim.photo}" alt="Evidencia cliente" class="w-40 h-28 object-cover rounded-xl border border-slate-700" />` : ''}
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="adminResolveIncident('${esc(ord.id)}', 'claim_refund')" class="px-2.5 py-1.5 rounded-lg bg-emerald-400 text-slate-950 text-[10px] font-black">Aprobar Reembolso</button>
+                <button onclick="adminApplyDriverPenalty('${esc(ord.id)}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500 text-white text-[10px] font-black">Descontar a Chofer</button>
+                <button onclick="adminResolveIncident('${esc(ord.id)}', 'claim_reject')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-bold">Desestimar</button>
+              </div>
+            </div>
+          `);
+        }
+      });
+
+      if (items.length === 0) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+      } else {
+        box.classList.remove('hidden');
+        box.innerHTML = items.join('');
+      }
+    }
+
+    // =========================================================================
+    // RENDERIZADO GENERAL DE LAS 4 VISTAS
+    // =========================================================================
     function renderAll() {
-      // Preservar foco si el conductor está escribiendo un PIN o código BK
       const activeEl = document.activeElement;
-      const focusedId = activeEl && activeEl.tagName === 'INPUT' ? activeEl.id : null;
+      const focusedId = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA') ? activeEl.id : null;
       const selStart = focusedId && typeof activeEl.selectionStart === 'number' ? activeEl.selectionStart : null;
 
-      // Totales globales (para billeteras acumuladas de Chofer y Restaurante en sus móviles)
+      updateStoreStatusUi();
+      updateShiftBannersUi();
+
       const allOrders = state.orders;
-      const allDelivered = allOrders.filter(o => o.driverStatus === 'entregado');
-      const driverWalletAccum = BASE_WALLET + allDelivered.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
-      const restWalletAccum = allOrders.reduce((acc, o) => acc + Number(o.foodTotal || 0), 0);
+      const allActive = allOrders.filter(o => !o.cancelled);
+      const allDelivered = allActive.filter(o => o.driverStatus === 'entregado');
+
+      // Billeteras globales acumuladas (Chofer y Restaurante en sus teléfonos)
+      const allPenalties = allActive.reduce((acc, o) => acc + Number(o.driverPenalty || 0), 0);
+      const driverWalletAccum = BASE_WALLET + allDelivered.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0) - allPenalties;
+      const restWalletAccum = allActive.reduce((acc, o) => acc + Number(o.foodTotal || 0), 0);
 
       document.getElementById('driver-wallet-display').textContent = eur(driverWalletAccum);
       document.getElementById('restaurant-wallet-display').textContent = eur(restWalletAccum);
 
-      // Totales filtrados por período (Panel Administrador)
+      // Alertas activas en Admin
+      renderAdminAlerts(allOrders);
+
+      // Cálculos filtrados por fecha (Panel Admin)
       const adminOrders = getFilteredAdminOrders();
-      const adminDelivered = adminOrders.filter(o => o.driverStatus === 'entregado');
-      const adminInProgress = adminOrders.filter(o => o.driverStatus !== 'entregado');
+      const adminValid = adminOrders.filter(o => !o.cancelled);
+      const adminDelivered = adminValid.filter(o => o.driverStatus === 'entregado');
+      const adminInProgress = adminValid.filter(o => o.driverStatus !== 'entregado');
 
-      const totalGross = adminOrders.reduce((acc, o) => acc + Number(o.total || 0), 0);
-      const restaurantPeriod = adminOrders.reduce((acc, o) => acc + Number(o.foodTotal || 0), 0);
-      const totalDeliveryAll = adminOrders.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
-      const totalAppAll = adminOrders.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
+      const totalGross = adminValid.reduce((acc, o) => acc + Number(o.total || 0), 0);
+      const restaurantPeriod = adminValid.reduce((acc, o) => acc + Number(o.foodTotal || 0), 0);
+      const restLiquidated = adminValid.filter(o => o.settlementStatus === 'liquidado').reduce((a, o) => a + Number(o.foodTotal || 0), 0);
 
-      const driverPeriodSettled = adminDelivered.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
+      const periodPenalties = adminValid.reduce((acc, o) => acc + Number(o.driverPenalty || 0), 0);
+      const totalDeliveryNetAll = adminValid.reduce((acc, o) => acc + (Number(o.deliveryFee || 0) - Number(o.driverPenalty || 0)), 0);
+      const driverPeriodSettled = adminDelivered.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0) - periodPenalties;
       const driverPeriodPending = adminInProgress.reduce((acc, o) => acc + Number(o.deliveryFee || 0), 0);
+
+      const totalAppAll = adminValid.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
       const appPeriodSettled = adminDelivered.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
       const appPeriodPending = adminInProgress.reduce((acc, o) => acc + Number(o.appFee || 0), 0);
 
       document.getElementById('admin-gross').textContent = eur(totalGross);
-      document.getElementById('admin-orders-count').textContent = `${adminOrders.length} ${adminOrders.length === 1 ? 'orden' : 'órdenes'}`;
+      const cancelledCount = adminOrders.length - adminValid.length;
+      document.getElementById('admin-orders-count').textContent = `${adminValid.length} válidas${cancelledCount > 0 ? ` • ${cancelledCount} anul.` : ''}`;
       document.getElementById('admin-restaurant-wallet').textContent = eur(restaurantPeriod);
+      document.getElementById('admin-rest-sub').textContent = restLiquidated > 0 ? `Liquidado: ${eur(restLiquidated)}` : 'Pago garantizado';
       document.getElementById('admin-wallet').textContent = eur(driverPeriodSettled);
       document.getElementById('admin-wallet-pending').textContent = driverPeriodPending > 0
         ? `+${eur(driverPeriodPending)} en ruta`
-        : `Billetera: ${eur(driverWalletAccum)}`;
+        : `Acum.: ${eur(driverWalletAccum)}`;
       document.getElementById('admin-profit').textContent = eur(appPeriodSettled);
       document.getElementById('admin-profit-pending').textContent = appPeriodPending > 0
         ? `+${eur(appPeriodPending)} en ruta`
         : 'Acreditado';
 
-      // MATRIZ CONTABLE POR COLUMNAS (ADMIN — FILTRADA POR FECHA)
+      // MATRIZ CONTABLE POR COLUMNAS (ADMIN)
       const matrixBody = document.getElementById('admin-matrix-body');
       const matrixFoot = document.getElementById('admin-matrix-foot');
       if (adminOrders.length === 0) {
         const hint = allOrders.length > 0
           ? 'Sin movimientos en este rango. Pulsa "Ayer" o "Todo" para consultar días anteriores.'
-          : 'Sin movimientos aún. Al entrar un pedido verás aquí el desglose automático por columnas.';
-        matrixBody.innerHTML = `
-          <tr>
-            <td colspan="6" class="py-4 px-3 text-center text-slate-400 text-[11px]">
-              ${hint}
-            </td>
-          </tr>
-        `;
+          : 'Sin movimientos aún. Al entrar un pedido verás aquí el reparto automático por columnas.';
+        matrixBody.innerHTML = `<tr><td colspan="6" class="py-4 px-3 text-center text-slate-400 text-[11px]">${hint}</td></tr>`;
         matrixFoot.innerHTML = '';
       } else {
         matrixBody.innerHTML = adminOrders.map(ord => {
-          const settled = ord.driverStatus === 'entregado';
-          const statusPill = settled
-            ? '<span class="inline-block px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[9px] font-extrabold whitespace-nowrap">✓ Acreditado</span>'
-            : '<span class="inline-block px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9px] font-extrabold whitespace-nowrap">Retenido (PIN)</span>';
+          const cancelled = Boolean(ord.cancelled);
+          const pen = Number(ord.driverPenalty || 0);
+          const drvNet = cancelled ? 0 : (Number(ord.deliveryFee || 0) - pen);
           const dateTag = fmtShortDate(ord.createdAtMs);
+          const shortNum = getOrderShortNum(ord);
+
+          let statusPill = '<span class="inline-block px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9px] font-extrabold whitespace-nowrap">Retenido (en curso)</span>';
+          if (cancelled) {
+            statusPill = '<span class="inline-block px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[9px] font-extrabold whitespace-nowrap">Anulado (0,00 €)</span>';
+          } else if (ord.settlementStatus === 'liquidado') {
+            statusPill = '<span class="inline-block px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[9px] font-extrabold whitespace-nowrap">🏦 Liquidado IBAN</span>';
+          } else if (pen > 0) {
+            statusPill = '<span class="inline-block px-2 py-0.5 rounded-full bg-rose-500/25 border border-rose-400/50 text-rose-200 text-[9px] font-extrabold whitespace-nowrap">⚠️ Ajuste aplicado</span>';
+          } else if (ord.driverStatus === 'entregado') {
+            statusPill = '<span class="inline-block px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[9px] font-extrabold whitespace-nowrap">✓ En billetera</span>';
+          }
+
           return `
-            <tr class="hover:bg-slate-800/50 transition">
+            <tr class="${cancelled ? 'opacity-60' : 'hover:bg-slate-800/50'} transition">
               <td class="py-2 px-2.5 whitespace-nowrap">
-                <p class="font-black text-white">${esc(ord.id)}</p>
+                <p class="font-black text-white">#${esc(shortNum)} <span class="text-[9px] font-normal text-slate-400">(${esc(ord.id)})</span></p>
                 <p class="text-[9px] text-slate-400 font-mono">${esc(dateTag)} • ${esc(ord.createdAtText || '')}</p>
               </td>
-              <td class="py-2 px-2 text-right font-extrabold text-white whitespace-nowrap">${eur(ord.total)}</td>
-              <td class="py-2 px-2 text-right font-bold text-orange-300 whitespace-nowrap">${eur(ord.foodTotal)}</td>
-              <td class="py-2 px-2 text-right font-bold text-amber-300 whitespace-nowrap">${eur(ord.deliveryFee)}</td>
-              <td class="py-2 px-2 text-right font-bold text-emerald-300 whitespace-nowrap">${eur(ord.appFee)}</td>
+              <td class="py-2 px-2 text-right font-extrabold ${cancelled ? 'line-through text-slate-500' : 'text-white'} whitespace-nowrap">${cancelled ? '0,00 €' : eur(ord.total)}</td>
+              <td class="py-2 px-2 text-right font-bold ${cancelled ? 'text-slate-500' : 'text-orange-300'} whitespace-nowrap">${cancelled ? '0,00 €' : eur(ord.foodTotal)}</td>
+              <td class="py-2 px-2 text-right font-bold whitespace-nowrap ${cancelled ? 'text-slate-500' : (pen > 0 ? 'text-rose-300' : 'text-amber-300')}">
+                ${cancelled ? '0,00 €' : eur(drvNet)}
+                ${!cancelled && pen > 0 ? `<span class="block text-[8px] text-rose-400">-${eur(pen)} desc.</span>` : ''}
+              </td>
+              <td class="py-2 px-2 text-right font-bold ${cancelled ? 'text-slate-500' : 'text-emerald-300'} whitespace-nowrap">${cancelled ? '0,00 €' : eur(ord.appFee)}</td>
               <td class="py-2 px-2.5 text-center">${statusPill}</td>
             </tr>
           `;
@@ -1583,12 +2496,12 @@
 
         matrixFoot.innerHTML = `
           <tr>
-            <td class="py-2.5 px-2.5 text-slate-200 uppercase text-[10px]">Totales (${adminOrders.length})</td>
+            <td class="py-2.5 px-2.5 text-slate-200 uppercase text-[10px]">Totales (${adminValid.length})</td>
             <td class="py-2.5 px-2 text-right text-white whitespace-nowrap">${eur(totalGross)}</td>
             <td class="py-2.5 px-2 text-right text-orange-400 whitespace-nowrap">${eur(restaurantPeriod)}</td>
-            <td class="py-2.5 px-2 text-right text-amber-400 whitespace-nowrap">${eur(totalDeliveryAll)}</td>
+            <td class="py-2.5 px-2 text-right text-amber-400 whitespace-nowrap">${eur(totalDeliveryNetAll)}</td>
             <td class="py-2.5 px-2 text-right text-emerald-400 whitespace-nowrap">${eur(totalAppAll)}</td>
-            <td class="py-2.5 px-2.5 text-center text-[9px] text-sky-300 font-bold whitespace-nowrap">${adminDelivered.length}/${adminOrders.length} cerradas</td>
+            <td class="py-2.5 px-2.5 text-center text-[9px] text-sky-300 font-bold whitespace-nowrap">${adminDelivered.length}/${adminValid.length} cerradas</td>
           </tr>
         `;
       }
@@ -1599,17 +2512,24 @@
         clientWrap.innerHTML = '';
       } else {
         const latest = allOrders[0];
+        const shortNum = getOrderShortNum(latest);
+        const showChat = !latest.cancelled && latest.driverStatus !== 'pendiente' && latest.driverStatus !== 'entregado';
+        const showPost = !latest.cancelled && latest.driverStatus === 'entregado';
+
         clientWrap.innerHTML = `
-          <div class="glass-card rounded-2xl p-4 space-y-3 ${latest.driverStatus !== 'entregado' ? 'live-alert' : 'border-emerald-500/40'}">
-            <div class="flex items-center justify-between">
+          <div class="glass-card rounded-2xl p-4 space-y-3 ${latest.cancelled ? 'border-rose-500/50' : (latest.driverStatus !== 'entregado' ? 'live-alert' : 'border-emerald-500/40')}">
+            <div class="flex items-center justify-between gap-2">
               <div>
-                <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Tu Pedido Activo</p>
+                <p class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Tu Pedido #${esc(shortNum)}</p>
                 <h3 class="text-base font-black text-white">${esc(latest.id)} • ${esc(latest.customerName)}</h3>
               </div>
-              <div class="bg-amber-400 text-slate-950 rounded-xl px-3 py-1.5 text-center shadow">
-                <p class="text-[9px] font-black uppercase leading-none">Tu PIN</p>
-                <p class="text-base font-black tracking-widest leading-tight">#${esc(latest.pin)}</p>
-              </div>
+              ${!latest.cancelled ? `
+                <div class="bg-amber-400 text-slate-950 rounded-xl px-3 py-1.5 text-center shadow shrink-0">
+                  <p class="text-[9px] font-black uppercase leading-none">Tu PIN</p>
+                  <p class="text-base font-black tracking-widest leading-tight">#${esc(latest.pin)}</p>
+                </div>` : `
+                <span class="px-2.5 py-1 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-black">ANULADO</span>
+              `}
             </div>
 
             <p class="text-xs text-slate-300">
@@ -1618,41 +2538,50 @@
             </p>
 
             <div class="flex flex-wrap gap-2">
-              ${restBadge(latest.restaurantStatus)}
-              ${driverBadge(latest.driverStatus)}
+              ${restBadge(latest)}
+              ${driverBadge(latest)}
             </div>
 
-            ${renderDriverCardForClient(latest)}
-
-            <p class="text-[11px] text-slate-400 bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
-              ${latest.driverStatus === 'entregado'
-                ? `<i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> ¡Entregado en <strong class="text-emerald-300">${fmtDuration(latest.createdAtMs, latest.tDeliveredMs)}</strong>! Gracias por usar Aranda Ven.`
-                : '<i class="fa-solid fa-key text-amber-400 mr-1"></i> Dicta tu PIN de 4 dígitos al conductor al recibir tu pedido.'}
-            </p>
+            ${latest.cancelled ? `
+              <div class="bg-rose-500/15 border border-rose-500/40 rounded-xl p-3 text-xs text-rose-200">
+                <i class="fa-solid fa-circle-xmark mr-1"></i> <strong>Pedido cancelado por el restaurante:</strong> ${esc(latest.cancelReason || 'Sin stock')}. Tu pago de ${eur(latest.total)} fue liberado automáticamente.
+              </div>
+            ` : `
+              ${renderDriverCardForClient(latest)}
+              ${showChat ? renderChatBox(latest, 'cliente') : ''}
+              <p class="text-[11px] text-slate-400 bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+                ${latest.driverStatus === 'entregado'
+                  ? `<i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> ¡Entregado en <strong class="text-emerald-300">${fmtDuration(latest.createdAtMs, latest.tDeliveredMs)}</strong>! Gracias por usar Aranda Ven.`
+                  : '<i class="fa-solid fa-key text-amber-400 mr-1"></i> Dicta tu PIN de 4 dígitos al conductor al recibir tu pedido.'}
+              </p>
+              ${showPost ? renderClientPostDelivery(latest) : ''}
+            `}
           </div>
         `;
       }
 
-      // 2) VISTA ADMIN (TARJETAS DE ÓRDENES Y CRONÓMETROS DEL PERÍODO)
+      // 2) VISTA ADMIN (TARJETAS DE ÓRDENES, CRONÓMETROS Y CONTROLES DE SOPORTE)
       const adminList = document.getElementById('admin-orders-list');
       if (adminOrders.length === 0) {
         adminList.innerHTML = `
           <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 text-center text-xs text-slate-400">
             ${allOrders.length > 0
               ? 'No hay órdenes en el rango seleccionado. Toca <strong>Ayer</strong> o <strong>Todo</strong> arriba para ver el historial guardado.'
-              : 'Aún no hay órdenes registradas. Envía un pedido desde la vista <strong>Cliente</strong> para ver la matriz, el GPS y el cronómetro aquí al instante.'}
+              : 'Aún no hay órdenes registradas. Envía un pedido desde la vista <strong>Cliente</strong> para ver el flujo en vivo.'}
           </div>
         `;
       } else {
         adminList.innerHTML = adminOrders.map(ord => {
           const isSelected = (state.selectedAdminOrderId || adminOrders[0].id) === ord.id;
           const ptsCount = Array.isArray(ord.routePoints) ? ord.routePoints.length : 0;
+          const shortNum = getOrderShortNum(ord);
+          const canUnlock = !ord.cancelled && ['en_camino_restaurante', 'en_restaurante', 'en_ruta_cliente'].includes(ord.driverStatus);
           return `
             <div class="bg-slate-900/90 border ${isSelected ? 'border-sky-400/70' : 'border-slate-800'} rounded-2xl p-3.5 space-y-2.5">
               <div class="flex items-center justify-between gap-2">
                 <div>
-                  <span class="font-black text-sm text-white">${esc(ord.id)}</span>
-                  <span class="text-[10px] font-mono text-slate-400 ml-1.5">${esc(fmtFullDate(ord.createdAtMs))} • ${esc(ord.createdAtText)}</span>
+                  <span class="font-black text-sm text-white">#${esc(shortNum)}</span>
+                  <span class="text-[10px] font-mono text-slate-400 ml-1">${esc(ord.id)} • ${esc(fmtFullDate(ord.createdAtMs))} ${esc(ord.createdAtText)}</span>
                 </div>
                 <div class="flex items-center gap-1.5">
                   <span class="px-2 py-0.5 rounded-lg bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[10px] font-black">${esc(ord.bkCode || 'BK')}</span>
@@ -1663,126 +2592,208 @@
               <div class="text-xs text-slate-300 space-y-0.5">
                 <p><span class="text-slate-400">Cliente:</span> <strong class="text-white">${esc(ord.customerName)}</strong></p>
                 <p><span class="text-slate-400">Destino:</span> ${esc(ord.destination)}</p>
-                <p><span class="text-slate-400">Pago sim.:</span> •••• ${esc(ord.cardLast4 || '4242')} → <span class="font-mono text-sky-300">${esc(ord.wiseAccount)}</span> • <strong class="text-amber-400">${eur(ord.total)}</strong></p>
+                <p><span class="text-slate-400">Pasarela:</span> •••• ${esc(ord.cardLast4 || '4242')} • <strong class="text-amber-400">${eur(ord.total)}</strong>${ord.driverPenalty > 0 ? ` • <span class="text-rose-400 font-bold">Desc. chofer -${eur(ord.driverPenalty)}</span>` : ''}</p>
               </div>
 
               <div class="flex flex-wrap gap-1.5">
-                ${restBadge(ord.restaurantStatus)}
-                ${driverBadge(ord.driverStatus)}
+                ${restBadge(ord)}
+                ${driverBadge(ord)}
+                ${ord.rating ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/15 text-amber-300 border border-amber-500/30">★ Chofer ${ord.rating.driverStars}/5 • BK ${ord.rating.restaurantStars}/5</span>` : ''}
               </div>
 
               ${renderTimingsBlock(ord)}
 
-              <button onclick="selectAdminMapOrder('${esc(ord.id)}')"
-                class="w-full py-2 rounded-xl ${isSelected ? 'bg-sky-500/25 text-sky-200 border-sky-400/50' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'} border text-[11px] font-extrabold transition">
-                <i class="fa-solid fa-route mr-1"></i> ${isSelected ? 'Viendo esta ruta en mapa' : 'Ver ruta en mapa'} (${ptsCount} pts GPS)
-              </button>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <button onclick="selectAdminMapOrder('${esc(ord.id)}')"
+                  class="py-1.5 px-2 rounded-xl ${isSelected ? 'bg-sky-500/25 text-sky-200 border-sky-400/50' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'} border text-[10px] font-extrabold transition">
+                  <i class="fa-solid fa-route mr-1"></i> Mapa (${ptsCount})
+                </button>
+                ${!ord.cancelled && ord.driverStatus !== 'entregado' ? `
+                  <button onclick="adminReassignDriver('${esc(ord.id)}')"
+                    class="py-1.5 px-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-[10px] font-extrabold transition">
+                    <i class="fa-solid fa-arrows-rotate mr-1"></i> Reasignar
+                  </button>` : '<div></div>'}
+                ${canUnlock ? `
+                  <button onclick="adminUnlockOrderStep('${esc(ord.id)}')"
+                    class="py-1.5 px-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 text-[10px] font-extrabold transition">
+                    <i class="fa-solid fa-unlock-keyhole mr-1"></i> Destrancar
+                  </button>` : '<div></div>'}
+                ${!ord.cancelled ? `
+                  <button onclick="adminApplyDriverPenalty('${esc(ord.id)}')"
+                    class="py-1.5 px-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[10px] font-extrabold transition">
+                    <i class="fa-solid fa-minus-circle mr-1"></i> Descontar
+                  </button>` : '<div></div>'}
+              </div>
             </div>
           `;
         }).join('');
       }
 
-      // 3) VISTA RESTAURANTE (BURGER KING)
+      // 3) VISTA RESTAURANTE (PESTAÑAS EN CURSO / COMPLETADOS + SEMÁFORO + RGPD)
+      const kitchenActive = allOrders.filter(o => !o.cancelled && o.restaurantStatus !== 'entregado_chofer');
+      const kitchenDone = allOrders.filter(o => o.cancelled || o.restaurantStatus === 'entregado_chofer');
+
+      document.getElementById('kcount-activas').textContent = String(kitchenActive.length);
+      document.getElementById('kcount-completadas').textContent = String(kitchenDone.length);
+
+      const ktAct = document.getElementById('ktab-activas');
+      const ktDone = document.getElementById('ktab-completadas');
+      if (ktAct && ktDone) {
+        ktAct.className = state.kitchenTab === 'activas'
+          ? 'py-1.5 px-2 rounded-lg text-[11px] font-black bg-emerald-400 text-slate-950 transition flex items-center justify-center gap-1.5'
+          : 'py-1.5 px-2 rounded-lg text-[11px] font-extrabold text-slate-400 hover:text-white transition flex items-center justify-center gap-1.5';
+        ktDone.className = state.kitchenTab === 'completadas'
+          ? 'py-1.5 px-2 rounded-lg text-[11px] font-black bg-sky-400 text-slate-950 transition flex items-center justify-center gap-1.5'
+          : 'py-1.5 px-2 rounded-lg text-[11px] font-extrabold text-slate-400 hover:text-white transition flex items-center justify-center gap-1.5';
+      }
+
+      const kitchenListToRender = state.kitchenTab === 'activas' ? kitchenActive : kitchenDone;
       const restList = document.getElementById('restaurant-orders-list');
-      if (allOrders.length === 0) {
+
+      if (kitchenListToRender.length === 0) {
         restList.innerHTML = `
           <div class="glass-card rounded-2xl p-8 text-center space-y-2">
-            <i class="fa-solid fa-utensils text-3xl text-slate-600"></i>
-            <p class="text-sm font-extrabold text-white">Sin órdenes entrantes en cocina</p>
-            <p class="text-xs text-slate-400">Al enviarse un pedido, sonará la alerta aquí con el pago garantizado listo para dar el ejecútese.</p>
+            <i class="fa-solid ${state.kitchenTab === 'activas' ? 'fa-utensils' : 'fa-clipboard-check'} text-3xl text-slate-600"></i>
+            <p class="text-sm font-extrabold text-white">${state.kitchenTab === 'activas' ? 'Sin órdenes en curso en cocina' : 'Sin órdenes completadas aún'}</p>
+            <p class="text-xs text-slate-400">${state.kitchenTab === 'activas' ? 'Asegúrate de pulsar "Iniciar Turno" arriba para oír la alarma al entrar un pedido.' : 'Aquí aparecerán las bolsas ya validadas por el chofer con su código consultable.'}</p>
           </div>
         `;
       } else {
-        restList.innerHTML = allOrders.map(ord => `
-          <div class="glass-card rounded-2xl p-4 space-y-3 ${ord.restaurantStatus === 'pendiente' ? 'live-alert' : ''}">
-            <div class="flex items-center justify-between gap-2">
-              <div>
-                <span class="text-base font-black text-white">${esc(ord.id)}</span>
-                <span class="text-[11px] text-slate-400 ml-2">${esc(fmtShortDate(ord.createdAtMs))} ${esc(ord.createdAtText)}</span>
-              </div>
-              <span class="px-2.5 py-1 rounded-xl bg-amber-400 text-slate-950 font-mono font-black text-xs">
-                ${esc(ord.bkCode || 'BK')}
-              </span>
-            </div>
+        restList.innerHTML = kitchenListToRender.map(ord => {
+          const shortNum = getOrderShortNum(ord);
+          const isWaitingCode = !ord.cancelled && ord.restaurantStatus === 'listo';
+          const isHandedOver = !ord.cancelled && ord.restaurantStatus === 'entregado_chofer';
 
-            <div class="flex items-center justify-between bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2 text-[11px]">
-              <span class="text-emerald-300 font-extrabold">
-                <i class="fa-solid fa-shield-check mr-1"></i> Pago confirmado (Pasarela AV)
-              </span>
-              <span class="text-orange-300 font-black">+${eur(ord.foodTotal)}</span>
-            </div>
-
-            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
-              <p><span class="text-slate-400">Cliente:</span> <strong class="text-amber-300 text-sm">${esc(ord.customerName)}</strong></p>
-              <p><span class="text-slate-400">Orden:</span> <strong class="text-white">${ord.qty} × ${esc(ord.itemTitle)}</strong> (${eur(ord.foodTotal)})</p>
-              <p><span class="text-slate-400">Destino:</span> ${esc(ord.destination)}</p>
-              <div class="flex flex-wrap gap-1.5 pt-1">
-                ${restBadge(ord.restaurantStatus)}
-                ${driverBadge(ord.driverStatus)}
+          return `
+            <div class="glass-card rounded-2xl p-4 space-y-3 ${!ord.cancelled && ord.restaurantStatus === 'pendiente' ? 'live-alert' : (isWaitingCode ? 'border-yellow-400/70' : '')}">
+              <!-- NÚMERO DE ORDEN EN GRANDE + CÓDIGO SECRETO PERMANENTE -->
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <p class="text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Pedido N.º (anunciar en mostrador)</p>
+                  <div class="flex items-baseline gap-2">
+                    <span class="text-2xl font-black text-white tracking-tight">#${esc(shortNum)}</span>
+                    <span class="text-[11px] text-slate-400 font-mono">${esc(fmtShortDate(ord.createdAtMs))} ${esc(ord.createdAtText)}</span>
+                  </div>
+                </div>
+                <div class="bg-amber-400 text-slate-950 rounded-xl px-3 py-1.5 text-center shadow shrink-0">
+                  <p class="text-[8px] font-black uppercase leading-none">Código Secreto</p>
+                  <p class="text-sm font-mono font-black tracking-wider leading-tight">${esc(ord.bkCode || 'BK')}</p>
+                </div>
               </div>
-            </div>
 
-            ${ord.restaurantStatus === 'pendiente' ? `
-              <button onclick="updateRestaurantStatus('${esc(ord.id)}', 'preparando')"
-                class="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
-                <i class="fa-solid fa-fire-burner mr-1.5"></i> Dar "Ejecútese" (Preparar)
-              </button>
-            ` : ord.restaurantStatus === 'preparando' ? `
-              <button onclick="updateRestaurantStatus('${esc(ord.id)}', 'listo')"
-                class="w-full py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
-                <i class="fa-solid fa-bag-shopping mr-1.5"></i> Marcar "Listo para Chofer"
-              </button>
-            ` : ord.restaurantStatus === 'listo' ? `
-              <button onclick="updateRestaurantStatus('${esc(ord.id)}', 'entregado_chofer')"
-                class="w-full py-3 rounded-xl bg-sky-400 hover:bg-sky-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
-                <i class="fa-solid fa-handshake mr-1.5"></i> Confirmar Entregado al Chofer (${esc(ord.bkCode || 'BK')})
-              </button>
-            ` : `
-              <div class="py-2 px-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-extrabold text-center">
-                <i class="fa-solid fa-check-double mr-1"></i> Bolsa entregada al conductor
+              ${!ord.cancelled ? `
+                <div class="flex items-center justify-between bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2 text-[11px]">
+                  <span class="text-emerald-300 font-extrabold">
+                    <i class="fa-solid fa-shield-check mr-1"></i> Pago garantizado (Pasarela AV)
+                  </span>
+                  <span class="text-orange-300 font-black">+${eur(ord.foodTotal)}</span>
+                </div>
+              ` : `
+                <div class="bg-rose-500/15 border border-rose-500/40 rounded-xl px-3 py-2 text-[11px] text-rose-300 font-extrabold">
+                  <i class="fa-solid fa-ban mr-1"></i> Orden ANULADA: ${esc(ord.cancelReason || 'Cancelada')}
+                </div>
+              `}
+
+              <!-- DATOS DE COCINA SIN DIRECCIÓN DEL CLIENTE (RGPD) -->
+              <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-xs space-y-1">
+                <p><span class="text-slate-400">Cliente:</span> <strong class="text-amber-300 text-sm">${esc(ord.customerName)}</strong> <span class="text-[10px] text-slate-500">(Dirección oculta por RGPD)</span></p>
+                <p><span class="text-slate-400">Orden:</span> <strong class="text-white">${ord.qty} × ${esc(ord.itemTitle)}</strong></p>
+                ${ord.estimatedPickupText ? `<p><span class="text-slate-400">Recogida estimada:</span> <strong class="text-sky-300">${esc(ord.estimatedPickupText)}</strong></p>` : ''}
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  ${restBadge(ord)}
+                  ${driverBadge(ord)}
+                </div>
               </div>
-            `}
-          </div>
-        `).join('');
+
+              <!-- FLUJO DE SEMÁFORO DE MOSTRADOR -->
+              ${ord.cancelled ? '' : ord.restaurantStatus === 'pendiente' ? `
+                <button onclick="updateRestaurantStatus('${esc(ord.id)}', 'preparando')"
+                  class="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
+                  <i class="fa-solid fa-fire-burner mr-1.5"></i> Dar "Ejecútese" (Preparar)
+                </button>
+              ` : ord.restaurantStatus === 'preparando' ? `
+                <button onclick="updateRestaurantStatus('${esc(ord.id)}', 'listo')"
+                  class="w-full py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
+                  <i class="fa-solid fa-bag-shopping mr-1.5"></i> Marcar "Listo en Mostrador"
+                </button>
+              ` : isWaitingCode ? `
+                <div class="bg-yellow-500/15 border-2 border-yellow-400 rounded-xl p-3 text-center space-y-1">
+                  <p class="text-xs font-black text-yellow-300 uppercase">
+                    🟡 Semáforo Amarillo — Esperando al Chofer
+                  </p>
+                  <p class="text-[11px] text-slate-200">
+                    Dicta el código <strong class="text-amber-300 font-mono text-sm">${esc(ord.bkCode)}</strong>. <strong>NO entregues la bolsa</strong> hasta que esta tarjeta pase sola a VERDE.
+                  </p>
+                </div>
+              ` : isHandedOver ? `
+                <div class="py-2.5 px-3 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-xs font-black text-center">
+                  🟢 RETIRO CONFIRMADO POR CHOFER — Bolsa entregada (${esc(ord.bkCode)})
+                </div>
+              ` : ''}
+
+              <!-- CONTROLES DE CONTINGENCIA EN COCINA (SOLO ACTIVAS) -->
+              ${!ord.cancelled && !isHandedOver ? `
+                <div class="grid grid-cols-3 gap-1.5 pt-1">
+                  <button onclick="cancelOrderFromKitchen('${esc(ord.id)}')"
+                    class="py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/50 text-slate-300 hover:text-rose-300 text-[10px] font-extrabold transition">
+                    <i class="fa-solid fa-xmark mr-1"></i> Cancelar
+                  </button>
+                  <button onclick="reportKitchenAlert('${esc(ord.id)}', 'retraso')"
+                    class="py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500/50 text-slate-300 hover:text-amber-300 text-[10px] font-extrabold transition">
+                    <i class="fa-solid fa-clock mr-1"></i> Retraso
+                  </button>
+                  <button onclick="reportKitchenAlert('${esc(ord.id)}', 'robo_bolsa')"
+                    class="py-1.5 px-2 rounded-lg bg-slate-900 hover:bg-rose-500/25 border border-slate-700 hover:border-rose-400 text-slate-300 hover:text-rose-300 text-[10px] font-extrabold transition">
+                    <i class="fa-solid fa-shield-exclamation mr-1"></i> Robo
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }).join('');
       }
 
-      // 4) VISTA CONDUCTOR
+      // 4) VISTA CONDUCTOR (SIN CÓDIGO SECRETO VISIBLE + CHAT + IMPREVISTO)
       const driverList = document.getElementById('driver-orders-list');
-      if (allOrders.length === 0) {
+      const driverOrders = allOrders.filter(o => !o.cancelled);
+      if (driverOrders.length === 0) {
         driverList.innerHTML = `
           <div class="glass-card rounded-2xl p-8 text-center space-y-2">
             <i class="fa-solid fa-route text-3xl text-slate-600"></i>
             <p class="text-sm font-extrabold text-white">Esperando órdenes en Aranda de Duero</p>
-            <p class="text-xs text-slate-400">Cuando entre un pedido, aparecerá aquí tu alerta de recogida en Burger King.</p>
+            <p class="text-xs text-slate-400">Pulsa "Iniciar Turno" arriba para activar el timbre fuerte cuando entre un pedido.</p>
           </div>
         `;
       } else {
-        driverList.innerHTML = allOrders.map(ord => {
+        driverList.innerHTML = driverOrders.map(ord => {
+          const shortNum = getOrderShortNum(ord);
           const bkInId = 'bkcode-input-' + ord.id;
           const pinInId = 'pin-input-' + ord.id;
+          const isActiveRun = ord.driverStatus !== 'pendiente' && ord.driverStatus !== 'entregado';
+
           return `
             <div class="glass-card rounded-2xl p-4 space-y-3 ${ord.driverStatus === 'pendiente' ? 'live-alert' : ''}">
               <div class="flex items-center justify-between gap-2">
                 <div>
-                  <span class="text-base font-black text-white">${esc(ord.id)}</span>
-                  <span class="text-[11px] text-slate-400 ml-2">${esc(fmtShortDate(ord.createdAtMs))} ${esc(ord.createdAtText)}</span>
+                  <p class="text-[9px] font-extrabold uppercase text-sky-300">Pide en caja el Pedido N.º</p>
+                  <div class="flex items-baseline gap-2">
+                    <span class="text-2xl font-black text-white">#${esc(shortNum)}</span>
+                    <span class="text-[11px] text-slate-400 font-mono">${esc(fmtShortDate(ord.createdAtMs))} ${esc(ord.createdAtText)}</span>
+                  </div>
                 </div>
-                <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-black">
+                <span class="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-black shrink-0">
                   +${eur(ord.deliveryFee)} envío
                 </span>
               </div>
 
               <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3 text-xs space-y-1.5">
-                <div class="flex items-center justify-between">
-                  <p><span class="text-slate-400">Recoger en:</span> <strong class="text-white">Burger King (El Campo)</strong></p>
-                  <span class="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-mono font-black text-[11px]">${esc(ord.bkCode || 'BK')}</span>
-                </div>
+                <p><span class="text-slate-400">Recoger en:</span> <strong class="text-white">Burger King (El Campo)</strong></p>
                 <p><span class="text-slate-400">Entregar a:</span> <strong class="text-amber-300">${esc(ord.customerName)}</strong></p>
                 <p><span class="text-slate-400">Destino:</span> <strong class="text-white">${esc(ord.destination)}</strong></p>
                 <p><span class="text-slate-400">Pedido:</span> ${ord.qty} × ${esc(ord.itemTitle)}</p>
                 <div class="flex flex-wrap gap-1.5 pt-1">
-                  ${restBadge(ord.restaurantStatus)}
-                  ${driverBadge(ord.driverStatus)}
+                  ${restBadge(ord)}
+                  ${driverBadge(ord)}
                 </div>
               </div>
 
@@ -1799,16 +2810,16 @@
               ` : ord.driverStatus === 'en_restaurante' ? `
                 <div class="space-y-2">
                   <label class="block text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-                    Candado 1 • Ingresa los 3 dígitos del código de mostrador (${esc(ord.bkCode || 'BK')}):
+                    Candado 1 • Pide en mostrador el código secreto de 3 dígitos para #${esc(shortNum)}:
                   </label>
                   <div class="flex gap-2">
-                    <input id="${esc(bkInId)}" type="tel" maxlength="3" placeholder="${esc(ord.bkCodeNum || '123')}"
+                    <input id="${esc(bkInId)}" type="tel" maxlength="3" placeholder="3 díg."
                       value="${esc(state.draftInputs[bkInId] || '')}"
                       oninput="saveDraft('${esc(bkInId)}', this.value)"
                       class="w-24 bg-slate-900 border border-amber-400/60 rounded-xl px-3 py-2.5 text-center font-mono font-black text-base text-white tracking-widest outline-none" />
                     <button onclick="confirmPickupCode('${esc(ord.id)}')"
                       class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-400 hover:bg-indigo-300 text-slate-950 font-black text-xs uppercase tracking-wide transition">
-                      <i class="fa-solid fa-box-open mr-1"></i> 3. Retirado → Ir a Fuentespina
+                      <i class="fa-solid fa-box-open mr-1"></i> 3. Validar Retiro
                     </button>
                   </div>
                 </div>
@@ -1831,14 +2842,24 @@
               ` : `
                 <div class="py-2.5 px-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-extrabold text-center">
                   <i class="fa-solid fa-circle-check mr-1"></i> Entregado en ${fmtDuration(ord.createdAtMs, ord.tDeliveredMs)} • Envío acreditado
+                  ${ord.driverPenalty > 0 ? `<span class="block text-rose-300 text-[10px] mt-0.5">Ajuste administrativo aplicado: -${eur(ord.driverPenalty)}</span>` : ''}
                 </div>
               `}
+
+              ${isActiveRun ? renderChatBox(ord, 'chofer') : ''}
+
+              ${isActiveRun ? `
+                <button onclick="reportDriverEmergency('${esc(ord.id)}')"
+                  class="w-full py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 font-extrabold text-[11px] transition">
+                  <i class="fa-solid fa-triangle-exclamation mr-1"></i> Reportar Imprevisto en Vía / Solicitar Relevo
+                </button>
+              ` : ''}
             </div>
           `;
         }).join('');
       }
 
-      // Restaurar foco si el usuario estaba escribiendo
+      // Restaurar foco y posición de cursor
       if (focusedId) {
         const restored = document.getElementById(focusedId);
         if (restored) {
@@ -1849,13 +2870,12 @@
         }
       }
 
-      // Actualizar mapa de la vista activa
       if (state.currentView === 'cliente' || state.currentView === 'admin') {
         updateMapForRole(state.currentView);
       }
     }
 
-    // Reloj ligero para cronómetros activos en pantalla
+    // Reloj para cronómetros activos
     setInterval(() => {
       document.querySelectorAll('[data-live-start]').forEach(el => {
         const start = Number(el.getAttribute('data-live-start'));
@@ -1864,7 +2884,7 @@
     }, 1000);
 
     // =========================================================================
-    // CONEXIÓN AUTOMÁTICA A FIREBASE FIRESTORE
+    // CONEXIÓN EN TIEMPO REAL A FIREBASE FIRESTORE
     // =========================================================================
     function initFirebase() {
       const statusEl = document.getElementById('sync-status-label');
@@ -1875,7 +2895,7 @@
         const db = firebase.firestore();
         state.db = db;
 
-        // 1) Escuchar perfil del conductor (foto + vehículo + placa)
+        // 1) Perfil del conductor
         db.collection('perfiles_prueba').doc('conductor_principal').onSnapshot((doc) => {
           if (doc.exists) {
             const d = doc.data();
@@ -1900,7 +2920,21 @@
           }
         });
 
-        // 2) Escuchar órdenes en vivo
+        // 2) Estado Abierto / Cerrado del Restaurante
+        db.collection('perfiles_prueba').doc('estado_restaurante').onSnapshot((doc) => {
+          if (doc.exists) {
+            const d = doc.data();
+            state.storeConfig = {
+              isOpen: d.isOpen !== false,
+              updatedAtMs: d.updatedAtMs || 0
+            };
+          } else {
+            state.storeConfig = { isOpen: true, updatedAtMs: 0 };
+          }
+          updateStoreStatusUi();
+        });
+
+        // 3) Órdenes en tiempo real
         db.collection('ordenes_prueba').onSnapshot(
           (snapshot) => {
             state.connected = true;
@@ -1908,15 +2942,23 @@
 
             const list = [];
             let hasNewOrder = false;
+            let kitchenJustVerified = null;
 
             snapshot.forEach(doc => {
               const data = doc.data();
               data.id = data.id || doc.id;
               list.push(data);
-              if (state.initialLoadDone && !state.knownOrderIds.has(data.id)) {
-                hasNewOrder = true;
+
+              if (state.initialLoadDone) {
+                if (!state.knownOrderIds.has(data.id)) {
+                  hasNewOrder = true;
+                }
+                if (state.prevRestStatus[data.id] && state.prevRestStatus[data.id] !== 'entregado_chofer' && data.restaurantStatus === 'entregado_chofer' && !data.cancelled) {
+                  kitchenJustVerified = data;
+                }
               }
               state.knownOrderIds.add(data.id);
+              state.prevRestStatus[data.id] = data.restaurantStatus;
             });
 
             list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
@@ -1924,8 +2966,12 @@
             renderAll();
 
             if (hasNewOrder && (state.currentView === 'restaurante' || state.currentView === 'conductor' || state.currentView === 'admin')) {
-              playBeep();
-              showToast('¡Nueva orden recibida en tiempo real!');
+              playUrgentAlarm();
+              showToast('🔔 ¡Nueva orden recibida en tiempo real!');
+            }
+            if (kitchenJustVerified && state.currentView === 'restaurante') {
+              playSuccessChime();
+              showToast(`🟢 ¡Código validado por el chofer! Orden #${getOrderShortNum(kitchenJustVerified)} lista para entregar bolsa.`);
             }
             state.initialLoadDone = true;
           },
