@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Aranda Ven — Delivery & Taxi Blindado (v4.0)</title>
+  <title>Aranda Ven — Delivery & Taxi Blindado (v4.1)</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
@@ -352,7 +352,38 @@
       width: min(94vw, 520px); background: #0f172a; color: #f8fafc;
       border: 2px solid var(--primary); border-radius: 14px; padding: 11px 14px;
       box-shadow: 0 12px 28px rgba(0,0,0,.35); display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      animation: slideUp .2s ease;
+      animation: none;
+    }
+    .field-error {
+      color: var(--danger); font-size: 0.76rem; font-weight: 700; margin-top: 4px; display: block;
+    }
+    .input-err {
+      border-color: var(--danger) !important;
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.16) !important;
+    }
+    .modal.modal-lg {
+      width: min(100%, 760px);
+    }
+    .zoom-viewport {
+      width: 100%; max-height: 68vh; overflow: auto; border-radius: 12px;
+      border: 1px solid var(--border); background: #0b1220; text-align: center; padding: 8px;
+      margin-bottom: 12px;
+    }
+    .zoom-viewport img {
+      display: inline-block; max-width: 100%; height: auto; border-radius: 8px; transition: width .15s ease;
+    }
+    .identity-box {
+      padding: 10px 12px; border-radius: 12px; border: 1.5px solid #0284c7;
+      background: rgba(2, 132, 199, 0.08); margin: 10px 0; font-size: 0.83rem; line-height: 1.4;
+    }
+    .claim-thumb {
+      width: 82px; height: 82px; object-fit: cover; border-radius: 10px;
+      border: 1.5px solid var(--danger); cursor: pointer; margin-top: 6px; display: block;
+    }
+    .pass-code-box {
+      background: var(--row-bg); border: 2px dashed var(--primary); border-radius: 12px;
+      padding: 12px; text-align: center; font-size: 1.8rem; font-weight: 900;
+      letter-spacing: 6px; color: var(--primary-dark); margin: 10px 0;
     }
     @keyframes slideUp { from { opacity: 0; transform: translate(-50%, 24px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
@@ -425,7 +456,7 @@
     <div class="brand">
       <div class="brand-logo">AV</div>
       <div>
-        <h1>Aranda Ven <span style="font-size:0.75rem;color:var(--primary-dark);font-weight:800;">v4.0</span></h1>
+        <h1>Aranda Ven <span style="font-size:0.75rem;color:var(--primary-dark);font-weight:800;">v4.1</span></h1>
         <small id="connStatus"><span class="status-dot"></span>Conectando a Firebase...</small>
       </div>
     </div>
@@ -446,7 +477,7 @@
   <!-- CONTEXTUAL BOTTOM BANNER -->
   <div id="ctxBannerContainer"></div>
 
-  <!-- UNDO 15s BANNER -->
+  <!-- UNDO 10s BANNER (FIJO, SIN BLINK) -->
   <div id="undoBannerContainer"></div>
 
   <!-- FLOATING CART BUTTON -->
@@ -487,6 +518,7 @@
     const COL_NOTIFS = "notificaciones_prueba";
     const COL_BLACKLIST = "lista_negra_prueba";
     const COL_CONFIG = "config_prueba";
+    const COL_STORES = "comercios_prueba";
 
     // ===================== AJUSTES DE PANTALLA (TEMA CLARO POR DEFECTO + SYNC FIRESTORE) =====================
     const DEFAULT_DISPLAY = {
@@ -561,32 +593,58 @@
       }
     }
 
-    function applyDisplaySettings(cfg) {
-      const r = document.documentElement.style;
-      r.setProperty("--bg", cfg.bg);
-      r.setProperty("--surface", cfg.surface);
-      r.setProperty("--surface-2", cfg.surface2 || cfg.surface);
-      r.setProperty("--row-bg", cfg.rowBg || cfg.bg);
-      r.setProperty("--input-bg", cfg.inputBg || cfg.bg);
-      r.setProperty("--topbar-bg", cfg.topbarBg || cfg.bg);
-      r.setProperty("--rolebar-bg", cfg.rolebarBg || cfg.surface);
-      r.setProperty("--border", cfg.border);
-      r.setProperty("--text", cfg.text);
-      r.setProperty("--muted", cfg.muted);
-      r.setProperty("--primary", cfg.primary);
-      r.setProperty("--primary-dark", cfg.primaryDark || cfg.primary);
-      r.setProperty("--primary-text", cfg.primaryText || "#0f172a");
-      r.setProperty("--accent", cfg.accent);
-      r.setProperty("--font-family", cfg.fontFamily);
-      r.setProperty("--font-size", `${cfg.fontSize}px`);
-      localStorage.setItem("av_display_settings", JSON.stringify(cfg));
+    function getContrastText(hex) {
+      try {
+        const clean = String(hex || "").replace("#", "");
+        if (clean.length !== 6) return "#0f172a";
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return lum < 0.52 ? "#ffffff" : "#0f172a";
+      } catch (_) { return "#0f172a"; }
     }
 
+    function applyDisplaySettings(cfg) {
+      const r = document.documentElement.style;
+      const merged = { ...DEFAULT_DISPLAY, ...(cfg || {}) };
+      r.setProperty("--bg", merged.bg);
+      r.setProperty("--surface", merged.surface);
+      r.setProperty("--surface-2", merged.surface2 || merged.surface);
+      r.setProperty("--row-bg", merged.rowBg || merged.bg);
+      r.setProperty("--input-bg", merged.inputBg || merged.bg);
+      r.setProperty("--topbar-bg", merged.topbarBg || merged.bg);
+      r.setProperty("--rolebar-bg", merged.rolebarBg || merged.surface);
+      r.setProperty("--border", merged.border);
+      r.setProperty("--text", merged.text);
+      r.setProperty("--muted", merged.muted);
+      r.setProperty("--primary", merged.primary);
+      r.setProperty("--primary-dark", merged.primaryDark || merged.primary);
+      r.setProperty("--primary-text", merged.primaryText || getContrastText(merged.primary));
+      r.setProperty("--accent", merged.accent);
+      r.setProperty("--font-family", merged.fontFamily);
+      r.setProperty("--font-size", `${merged.fontSize}px`);
+      document.documentElement.style.fontFamily = merged.fontFamily;
+      if (document.body) document.body.style.fontFamily = merged.fontFamily;
+      localStorage.setItem("av_display_settings", JSON.stringify(merged));
+    }
+
+    let _displaySyncTimer = null;
     async function syncDisplayToFirestore(cfg) {
       try {
-        await setDoc(doc(db, COL_CONFIG, "display"), { ...cfg, updatedAtMs: Date.now() }, { merge: true });
+        const payload = { ...DEFAULT_DISPLAY, ...cfg, updatedAtMs: Date.now() };
+        await setDoc(doc(db, COL_CONFIG, "display"), payload, { merge: true });
       } catch (e) { console.error("Error sync display:", e); }
     }
+
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === "av_display_settings" && ev.newValue) {
+        try {
+          state.display = { ...DEFAULT_DISPLAY, ...JSON.parse(ev.newValue) };
+          applyDisplaySettings(state.display);
+        } catch (_) {}
+      }
+    });
 
     // ===================== MÉTODOS DE PAGO DE PRUEBA (SIMULADOS + ALIAS ADICIONALES) =====================
     const DEFAULT_DEMO_CARDS = [
@@ -738,6 +796,7 @@
       drivers: [],
       notifs: [],
       blacklist: [],
+      registeredStores: [],
 
       // Real-time monitors (Map orderId -> status, Set notifIds)
       knownOrderStatuses: new Map(),
@@ -772,19 +831,29 @@
       taxiPendingCheckout: false,
       expandedOrderIds: {},
       tempClientPhoto: "",
+      tempClaimPhoto: "",
+      claimFormError: "",
+      clientLoginEmail: "",
+      clientRegDraft: { name: "", email: "", phone: "", dni: "", address: "", rgpd: true },
 
       // Driver session & UI
       driverSession: JSON.parse(localStorage.getItem("av_driver_session") || "null"),
       driverAuthTab: "login",
-      driverSubTab: "carreras",
+      driverSubTab: "pedidos",
       driverShiftOn: false,
+      driverLoginKey: "",
+      driverRegDraft: { name: "", dni: "", phone: "", email: "", vehicle: "" },
       tempDriverLicensePhoto: "",
       tempDriverFacePhoto: "",
       tempDriverVehiclePhoto: "",
       regDriverVehicleType: "automovil",
       regDriverModality: "hibrido",
 
-      // Kitchen UI
+      // Kitchen session & UI
+      kitchenSession: JSON.parse(localStorage.getItem("av_kitchen_session") || "null"),
+      kitchenAuthTab: "login",
+      kitchenLoginDraft: { email: "", password: "", showPass: false },
+      kitchenRegDraft: { mode: "link", linkedStoreId: "dominos_pizza", name: "", category: "Restaurante", emoji: "🍽️", address: "", phone: "", email: "" },
       kitchenStoreId: "ALL",
       kitchenSubTab: "activos",
       kitchenShiftOn: false,
@@ -794,17 +863,23 @@
       kitchenDrill: null,
 
       // Admin UI
-      adminSubTab: "matriz", // matriz | ordenes | flota | resenas | mapa | permisos | pantalla
+      adminSubTab: "matriz", // matriz | ordenes | flota | comercios | resenas | mapa | permisos | pantalla
       adminDatePreset: "all",
       adminDateFrom: "",
       adminDateTo: "",
       adminServiceFilter: "todos",
       adminReviewCat: "todas",
+      adminNewStoreOpen: false,
 
-      // Undo 15s (Cocina y Conductor)
+      // Errores de validación por campo
+      formErrors: {},
+
+      // Undo 10s (Cocina y Conductor — fijo, sin blink)
       undoState: null,
 
       // Audio & WakeLock
+      soundEnabled: localStorage.getItem("av_sound_enabled") !== "false",
+      audioUnlocked: false,
       audioCtx: null,
       wakeLock: null,
       mapInstance: null,
@@ -821,7 +896,41 @@
     const genCode = () => Math.floor(100 + Math.random() * 900);
     const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 
+    function getAllStores() {
+      const list = [...STORES];
+      const existingIds = new Set(list.map(s => s.id));
+      for (const rs of (state.registeredStores || [])) {
+        if (rs.status === "aprobado" && rs.isCustomStore && rs.storeId && !existingIds.has(rs.storeId)) {
+          existingIds.add(rs.storeId);
+          list.push({
+            id: rs.storeId,
+            name: rs.name,
+            category: rs.category || "Restaurante",
+            emoji: rs.emoji || "🍽️",
+            rating: Number(rs.rating || 4.8),
+            eta: rs.eta || "20-35 min",
+            promoBadge: rs.promoBadge || "",
+            promoText: rs.promoText || "",
+            address: rs.address || "Aranda de Duero",
+            coords: rs.coords || [41.6708, -3.6885],
+            nearby: ["burger_king", "dominos_pizza", "cafe_ribera"],
+            products: (Array.isArray(rs.products) && rs.products.length) ? rs.products : [
+              { id: rs.storeId + "_p1", name: "Especialidad de la Casa", desc: "Preparado al momento en " + rs.name, price: 10.50 },
+              { id: rs.storeId + "_p2", name: "Menú Completo Individual", desc: "Plato principal + acompañamiento + bebida", price: 12.90 },
+              { id: rs.storeId + "_p3", name: "Ración para Compartir", desc: "Ideal para 2 personas", price: 8.50 }
+            ]
+          });
+        }
+      }
+      return list;
+    }
+
+    function getStoreById(storeId) {
+      return getAllStores().find(s => s.id === storeId) || null;
+    }
+
     function getStorePromo(store) {
+      if (!store) return { promoBadge: "", promoText: "" };
       const cfgPromo = state.config?.storePromos?.[store.id];
       if (cfgPromo !== undefined) {
         return {
@@ -830,6 +939,130 @@
         };
       }
       return { promoBadge: store.promoBadge || "", promoText: store.promoText || "" };
+    }
+
+    // Cálculo real de promociones activas (2x1, -XX%, Envío Promo)
+    function calculatePromoForItems(storeId, items, baseDeliveryFee = 0) {
+      const store = getStoreById(storeId);
+      const pr = getStorePromo(store);
+      const badge = (pr.promoBadge || "").trim();
+      const badgeLow = badge.toLowerCase();
+      const rawSubtotal = +(items || []).reduce((s, i) => s + Number(i.price || 0) * Number(i.qty || 1), 0).toFixed(2);
+      const result = {
+        rawSubtotal,
+        promoDiscount: 0,
+        deliveryDiscount: 0,
+        promoLabel: "",
+        hint: ""
+      };
+      if (!badge || !items || !items.length) return result;
+
+      // 1) Promoción 2x1 (ej. Domino's Pizza "2x1 Pizzas")
+      if (badgeLow.includes("2x1")) {
+        const onlyPizza = badgeLow.includes("pizza");
+        const units = [];
+        for (const it of items) {
+          const isEligible = !onlyPizza || normStr(it.name).includes("pizza");
+          if (isEligible) {
+            for (let k = 0; k < (it.qty || 1); k++) units.push(Number(it.price || 0));
+          }
+        }
+        units.sort((a, b) => b - a);
+        if (units.length >= 2) {
+          let disc = 0;
+          for (let i = 1; i < units.length; i += 2) disc += units[i];
+          result.promoDiscount = +disc.toFixed(2);
+          result.promoLabel = badge;
+        } else if (units.length === 1) {
+          result.hint = onlyPizza
+            ? "🍕 Promo 2x1 activa: añade 1 pizza más y la segunda te sale GRATIS (se descuenta al final)."
+            : "🎁 Promo 2x1 activa: añade 1 unidad más y la segunda te sale GRATIS.";
+        }
+        return result;
+      }
+
+      // 2) Descuento porcentual (ej. "-20% Combo", "-15% Desayuno")
+      const pctMatch = badgeLow.match(/-\s*(\d{1,2})\s*%/);
+      if (pctMatch) {
+        const pct = Math.min(90, Math.max(1, Number(pctMatch[1])));
+        const isComboOnly = badgeLow.includes("combo");
+        let eligibleTotal = 0;
+        for (const it of items) {
+          const nm = normStr(it.name);
+          const match = !isComboOnly || nm.includes("combo") || nm.includes("menú") || nm.includes("menu");
+          if (match) eligibleTotal += Number(it.price || 0) * Number(it.qty || 1);
+        }
+        if (eligibleTotal > 0) {
+          result.promoDiscount = +(eligibleTotal * (pct / 100)).toFixed(2);
+          result.promoLabel = badge;
+        } else if (isComboOnly) {
+          result.hint = `🔥 Promo ${badge}: añade un Combo o Menú para aplicar el -${pct}% en pasarela.`;
+        }
+        return result;
+      }
+
+      // 3) Envío Promo / Envío Gratis
+      if (badgeLow.includes("envío") || badgeLow.includes("envio")) {
+        if (baseDeliveryFee > 0) {
+          result.deliveryDiscount = +baseDeliveryFee.toFixed(2);
+          result.promoLabel = badge;
+        }
+        return result;
+      }
+
+      return result;
+    }
+
+    // Validaciones con soporte completo a acentos, ñ, ü y mensajes claros
+    const REGEX_NAME_ES = /^[A-Za-zÀ-ÖØ-öø-ÿÑñÜü0-9'&\-.,\s]{2,90}$/;
+    const REGEX_PERSON_ES = /^[A-Za-zÀ-ÖØ-öø-ÿÑñÜü'\-.\s]{2,80}$/;
+    const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    const REGEX_PHONE = /^[+\d\s\-()]{7,20}$/;
+
+    function setFormError(key, msg) {
+      if (msg) state.formErrors[key] = msg;
+      else delete state.formErrors[key];
+    }
+    function clearFormErrors(prefix) {
+      Object.keys(state.formErrors).forEach(k => { if (!prefix || k.startsWith(prefix)) delete state.formErrors[k]; });
+    }
+    function fieldErrHtml(key) {
+      return state.formErrors[key] ? `<span class="field-error">⚠️ ${esc(state.formErrors[key])}</span>` : "";
+    }
+    function fieldErrCls(key) {
+      return state.formErrors[key] ? "input-err" : "";
+    }
+
+    // Generador aleatorio alfanumérico de 6 caracteres con dígitos impares (1, 3, 5, 7, 9)
+    function genOddAlphanumericPassword() {
+      const letters = "ABCDEFGHJKMNPQRSTUVWXYZ";
+      const oddDigits = "13579";
+      const chars = [];
+      for (let i = 0; i < 3; i++) chars.push(letters[Math.floor(Math.random() * letters.length)]);
+      for (let i = 0; i < 3; i++) chars.push(oddDigits[Math.floor(Math.random() * oddDigits.length)]);
+      for (let i = chars.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [chars[i], chars[j]] = [chars[j], chars[i]];
+      }
+      return chars.join("");
+    }
+
+    async function hashPassword(plain) {
+      const clean = String(plain || "").trim();
+      const salted = "AV41_SALT::" + clean;
+      try {
+        if (window.crypto && window.crypto.subtle) {
+          const buf = new TextEncoder().encode(salted);
+          const digest = await window.crypto.subtle.digest("SHA-256", buf);
+          return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+        }
+      } catch (_) {}
+      let h = 2166136261;
+      for (let i = 0; i < salted.length; i++) {
+        h ^= salted.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return "fnv_" + (h >>> 0).toString(16);
     }
 
     function getDriverModality(drv) {
@@ -915,15 +1148,17 @@
     }
     window._dismissCtxBanner = clearCtxBanner;
 
-    // ===================== SISTEMA DESHACER (15 SEGUNDOS) =====================
+    // ===================== SISTEMA DESHACER ACCIÓN (10 SEGUNDOS FIJOS, SIN BLINK) =====================
     function clearUndoBanner() {
       if (state.undoState?.timerId) clearInterval(state.undoState.timerId);
       state.undoState = null;
-      renderUndoBanner();
+      const box = document.getElementById("undoBannerContainer");
+      if (box) box.innerHTML = "";
     }
     function registerUndoAction(label, orderId, prevData) {
       clearUndoBanner();
-      state.undoState = { label, orderId, prevData, secondsLeft: 15, timerId: null };
+      const uid = "undo_" + Date.now();
+      state.undoState = { uid, label, orderId, prevData, secondsLeft: 10, timerId: null };
       renderUndoBanner();
       state.undoState.timerId = setInterval(() => {
         if (!state.undoState) return;
@@ -934,19 +1169,28 @@
     }
     function renderUndoBanner() {
       const box = document.getElementById("undoBannerContainer");
+      if (!box) return;
       if (!state.undoState || (state.role !== "restaurante" && state.role !== "conductor")) {
         box.innerHTML = "";
         return;
       }
       const u = state.undoState;
+      const existing = box.querySelector(".undo-banner");
+      if (existing && existing.dataset.uid === u.uid) {
+        const s1 = document.getElementById("undoSecSub");
+        const s2 = document.getElementById("undoSecBtn");
+        if (s1) s1.textContent = `${u.secondsLeft}s`;
+        if (s2) s2.textContent = `${u.secondsLeft}s`;
+        return;
+      }
       box.innerHTML = `
-        <div class="undo-banner">
+        <div class="undo-banner" data-uid="${u.uid}">
           <div style="font-size:0.84rem;line-height:1.3;">
             <strong>${esc(u.label)}</strong>
-            <div style="font-size:0.74rem;opacity:0.8;">Puedes revertir esta acción durante ${u.secondsLeft}s</div>
+            <div style="font-size:0.74rem;opacity:0.84;">Disponible durante <span id="undoSecSub">${u.secondsLeft}s</span></div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
-            <button class="btn btn-sm btn-primary" onclick="window._executeUndo()">↩️ Deshacer (${u.secondsLeft}s)</button>
+            <button class="btn btn-sm btn-primary" onclick="window._executeUndo()">↩️ Deshacer acción (<span id="undoSecBtn">${u.secondsLeft}s</span>)</button>
             <button class="btn btn-sm btn-secondary" style="background:#1e293b;color:#f8fafc;border-color:#334155;" onclick="window._dismissUndo()">✕</button>
           </div>
         </div>`;
@@ -958,33 +1202,54 @@
       clearUndoBanner();
       try {
         await updateDoc(doc(db, COL_ORDERS, orderId), prevData);
-        showToast(`↩️ Acción revertida: ${esc(label)}`);
+        showToast(`↩️ Acción deshecha: ${esc(label)}`);
       } catch (e) {
         console.error(e);
         showToast("❌ No se pudo deshacer la acción.");
       }
     };
 
-    function openModal(html) {
-      document.getElementById("modalContent").innerHTML = html;
+    function openModal(html, large = false) {
+      const mc = document.getElementById("modalContent");
+      mc.classList.toggle("modal-lg", !!large);
+      mc.innerHTML = html;
       document.getElementById("modalBg").classList.add("open");
     }
-    function closeModal() { document.getElementById("modalBg").classList.remove("open"); }
+    function closeModal() {
+      document.getElementById("modalBg").classList.remove("open");
+      document.getElementById("modalContent").classList.remove("modal-lg");
+    }
     window._closeModal = closeModal;
     document.getElementById("modalBg").addEventListener("click", (e) => {
       if (e.target.id === "modalBg") closeModal();
     });
 
+    window._setPhotoZoom = (pct) => {
+      const img = document.getElementById("zoomModalImg");
+      if (!img) return;
+      img.style.width = pct === 100 ? "auto" : `${pct}%`;
+      img.style.maxWidth = pct === 100 ? "100%" : "none";
+    };
+
     window._previewPhotoModal = (title, src) => {
       if (!src) return;
       openModal(`
-        <h3 style="margin-bottom:10px;">🖼️ ${esc(title)}</h3>
-        <img src="${src}" style="width:100%;max-height:65vh;object-fit:contain;border-radius:12px;border:1px solid var(--border);margin-bottom:12px;" />
-        <button class="btn btn-primary btn-block" onclick="window._closeModal()">Cerrar</button>
-      `);
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <h3 style="margin:0;font-size:1rem;">🖼️ ${esc(title)}</h3>
+          <div style="display:flex;gap:4px;">
+            <button class="btn btn-sm btn-secondary" onclick="window._setPhotoZoom(100)">1x</button>
+            <button class="btn btn-sm btn-accent" onclick="window._setPhotoZoom(180)">🔍 2x</button>
+            <button class="btn btn-sm btn-primary" onclick="window._setPhotoZoom(270)">🔎 3x</button>
+          </div>
+        </div>
+        <div class="zoom-viewport">
+          <img id="zoomModalImg" src="${src}" />
+        </div>
+        <button class="btn btn-primary btn-block" onclick="window._closeModal()">Cerrar visor</button>
+      `, true);
     };
 
-    function compressImage(file, maxSize = 260) {
+    function compressImage(file, maxSize = 640, quality = 0.80, maxDataUrlLen = 220000) {
       return new Promise((resolve) => {
         if (!file) return resolve("");
         const reader = new FileReader();
@@ -996,8 +1261,17 @@
             if (w > h && w > maxSize) { h = Math.round(h * maxSize / w); w = maxSize; }
             else if (h > maxSize) { w = Math.round(w * maxSize / h); h = maxSize; }
             canvas.width = w; canvas.height = h;
-            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL("image/jpeg", 0.65));
+            const ctx = canvas.getContext("2d");
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = "high";
+            ctx.drawImage(img, 0, 0, w, h);
+            let q = quality;
+            let dataUrl = canvas.toDataURL("image/jpeg", q);
+            while (dataUrl.length > maxDataUrlLen && q > 0.45) {
+              q = +(q - 0.08).toFixed(2);
+              dataUrl = canvas.toDataURL("image/jpeg", q);
+            }
+            resolve(dataUrl);
           };
           img.src = ev.target.result;
         };
@@ -1005,49 +1279,128 @@
       });
     }
 
-    // ===================== AUDIO ALARMS & SOFT CHIME =====================
-    function ensureAudioCtx() {
-      if (!state.audioCtx) state.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (state.audioCtx.state === "suspended") state.audioCtx.resume();
+    // ===================== AUDIO ALARMS & SOFT CHIME (TODOS LOS PERFILES) =====================
+    function getAudioCtx() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!state.audioCtx) state.audioCtx = new AC();
       return state.audioCtx;
     }
 
-    function playBeep(freq = 880, dur = 0.22, wave = "sine", vol = 0.25) {
+    function unlockAudioOnGesture() {
       try {
-        const ctx = ensureAudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = wave;
-        osc.frequency.value = freq;
-        gain.gain.setValueAtTime(vol, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
-        osc.connect(gain); gain.connect(ctx.destination);
-        osc.start(); osc.stop(ctx.currentTime + dur);
-        if (navigator.vibrate) navigator.vibrate([160, 80, 160]);
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const markUnlocked = () => {
+          if (!state.audioUnlocked) {
+            state.audioUnlocked = true;
+            try {
+              const buf = ctx.createBuffer(1, 1, 22050);
+              const srcNode = ctx.createBufferSource();
+              srcNode.buffer = buf;
+              srcNode.connect(ctx.destination);
+              srcNode.start(0);
+            } catch (_) {}
+            renderTopActions();
+          }
+        };
+        if (ctx.state === "suspended") {
+          ctx.resume().then(markUnlocked).catch(() => {});
+        } else {
+          markUnlocked();
+        }
       } catch (_) {}
     }
 
-    function ringNewOrderAlarm() {
-      playBeep(920, 0.2, "sine", 0.26);
-      setTimeout(() => playBeep(1180, 0.28, "sine", 0.26), 250);
+    ["pointerdown", "touchstart", "click", "keydown"].forEach(evt => {
+      window.addEventListener(evt, unlockAudioOnGesture, { passive: true });
+    });
+
+    function runWithAudioCtx(fn) {
+      if (!state.soundEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        if (ctx.state === "suspended") {
+          ctx.resume().then(() => { state.audioUnlocked = true; fn(ctx); }).catch(() => {});
+        } else {
+          state.audioUnlocked = true;
+          fn(ctx);
+        }
+      } catch (_) {}
     }
 
-    // Pitico suave distinto al de carrera nueva para notificaciones generales/buzón
+    function playBeep(freq = 880, dur = 0.22, wave = "sine", vol = 0.30) {
+      runWithAudioCtx((ctx) => {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = wave;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + dur);
+        if (navigator.vibrate) navigator.vibrate([180, 90, 180]);
+      });
+    }
+
+    function ringNewOrderAlarm() {
+      if (!state.soundEnabled) return;
+      runWithAudioCtx((ctx) => {
+        const notes = [
+          { t: 0.00, f: 880, d: 0.16 },
+          { t: 0.18, f: 1175, d: 0.16 },
+          { t: 0.36, f: 1568, d: 0.26 },
+          { t: 0.72, f: 880, d: 0.16 },
+          { t: 0.90, f: 1175, d: 0.16 },
+          { t: 1.08, f: 1568, d: 0.30 }
+        ];
+        const base = ctx.currentTime;
+        notes.forEach(n => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(n.f, base + n.t);
+          gain.gain.setValueAtTime(0.32, base + n.t);
+          gain.gain.exponentialRampToValueAtTime(0.001, base + n.t + n.d);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(base + n.t); osc.stop(base + n.t + n.d);
+        });
+        if (navigator.vibrate) navigator.vibrate([220, 100, 220, 100, 260]);
+      });
+    }
+
+    // Pitico suave para notificaciones generales/buzón y cambios de estado
     function playNotifChime() {
-      try {
-        const ctx = ensureAudioCtx();
+      runWithAudioCtx((ctx) => {
         const now = ctx.currentTime;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = "triangle";
         osc.frequency.setValueAtTime(660, now);
-        osc.frequency.setValueAtTime(880, now + 0.08);
-        gain.gain.setValueAtTime(0.14, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.frequency.setValueAtTime(990, now + 0.09);
+        gain.gain.setValueAtTime(0.20, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
         osc.connect(gain); gain.connect(ctx.destination);
-        osc.start(now); osc.stop(now + 0.22);
-      } catch (_) {}
+        osc.start(now); osc.stop(now + 0.26);
+      });
     }
+
+    window._toggleGlobalSound = () => {
+      if (!state.soundEnabled || !state.audioUnlocked) {
+        state.soundEnabled = true;
+        localStorage.setItem("av_sound_enabled", "true");
+        unlockAudioOnGesture();
+        setTimeout(() => ringNewOrderAlarm(), 60);
+        showToast("🔊 Alertas de sonido activadas en este perfil.");
+      } else {
+        state.soundEnabled = false;
+        localStorage.setItem("av_sound_enabled", "false");
+        showToast("🔇 Alertas de sonido silenciadas.");
+      }
+      renderTopActions();
+    };
 
     async function toggleShift(target) {
       const flag = target === "driver" ? "driverShiftOn" : "kitchenShiftOn";
@@ -1151,8 +1504,12 @@
 
     // ===================== FIRESTORE REAL-TIME LISTENERS =====================
     function enforceIsolatedKitchenStore() {
+      if (state.kitchenSession && state.kitchenSession.storeId) {
+        state.kitchenStoreId = state.kitchenSession.storeId;
+        return;
+      }
       if (state.config.isolatedStoreMode && state.kitchenStoreId === "ALL") {
-        state.kitchenStoreId = STORES[0].id;
+        state.kitchenStoreId = getAllStores()[0].id;
       }
     }
 
@@ -1160,11 +1517,11 @@
       const setConnected = (ok) => {
         state.connected = ok;
         document.getElementById("connStatus").innerHTML = ok
-          ? `<span class="status-dot"></span>Firebase en vivo · v4.0`
+          ? `<span class="status-dot"></span>Firebase en vivo · v4.1`
           : `<span class="status-dot err"></span>Sin conexión a Firestore`;
       };
 
-      // 1. ORDERS LISTENER (Map orderId -> status para detectar transiciones reales)
+      // 1. ORDERS LISTENER (Alarma sonora en los 4 perfiles solo ante eventos nuevos)
       onSnapshot(collection(db, COL_ORDERS), (snap) => {
         setConnected(true);
         const list = [];
@@ -1176,28 +1533,46 @@
             const prevStatus = state.knownOrderStatuses.get(o.id);
             const isNew = prevStatus === undefined;
             const statusChanged = !isNew && prevStatus !== o.status;
+            const isTaxi = o.serviceType === "taxi";
+
+            // Alerta a Admin ante cualquier pedido o servicio nuevo
+            if (state.role === "admin" && isNew && !o.cancelled) {
+              ringNewOrderAlarm();
+              showToast(`🔔 Nuevo ${isTaxi ? "🚕 servicio Taxi" : "🍔 pedido Delivery"} #${o.code || o.id.slice(0,4)} · ${esc(o.clientName || "")}`);
+            }
+
+            // Alerta a Cliente cuando cambia el estado de su pedido/servicio
+            if (state.role === "cliente" && state.clientSession && statusChanged) {
+              const isMine = o.clientId === state.clientSession.id ||
+                (state.clientSession.email && normStr(o.clientEmail) === normStr(state.clientSession.email));
+              if (isMine) {
+                playNotifChime();
+                showToast(`🔔 Actualización en tu ${isTaxi ? "servicio Taxi" : "pedido"} #${o.code || o.id.slice(0,4)}: ${esc(o.status)}`);
+              }
+            }
 
             if (!o.cancelled) {
               // Alerta a Cocina cuando entra pedido nuevo pendiente_cocina
-              if (state.role === "restaurante" && isNew && o.serviceType === "delivery" && o.status === "pendiente_cocina") {
-                if (state.kitchenStoreId === "ALL" || state.kitchenStoreId === o.storeId) {
-                  if (state.kitchenShiftOn) ringNewOrderAlarm();
-                  showToast(`🔔 ¡Nuevo pedido #${o.code || o.id.slice(0,4)} en ${o.storeName || "Cocina"}!`);
+              if (state.role === "restaurante" && state.kitchenSession && isNew && o.serviceType === "delivery" && o.status === "pendiente_cocina") {
+                const activeStoreId = state.kitchenSession.storeId || state.kitchenStoreId;
+                if (activeStoreId === "ALL" || activeStoreId === o.storeId) {
+                  ringNewOrderAlarm();
+                  showToast(`🔔 ¡Nuevo pedido #${o.code || o.id.slice(0,4)} en ${esc(o.storeName || "Cocina")}!`);
                 }
               }
 
               // Alerta a Conductor cuando aparece Taxi nuevo o Delivery pasa a en_preparacion / listo_recoger
               const becameAvailableForDriver =
                 !o.driverId && (
-                  (o.serviceType === "taxi" && o.status === "buscando_chofer" && (isNew || statusChanged)) ||
-                  (o.serviceType === "delivery" && ["en_preparacion", "listo_recoger"].includes(o.status) &&
+                  (isTaxi && o.status === "buscando_chofer" && (isNew || statusChanged)) ||
+                  (!isTaxi && ["en_preparacion", "listo_recoger"].includes(o.status) &&
                     (isNew || !["en_preparacion", "listo_recoger"].includes(prevStatus)))
                 );
 
               if (state.role === "conductor" && state.driverSession && becameAvailableForDriver) {
                 if (driverCanDoService(state.driverSession, o.serviceType)) {
-                  if (state.driverShiftOn) ringNewOrderAlarm();
-                  showToast(`🔔 ¡Nueva carrera ${o.serviceType === "taxi" ? "🚕 Taxi" : "🍔 Delivery"} #${o.code || o.id.slice(0,4)} disponible!`);
+                  ringNewOrderAlarm();
+                  showToast(`🔔 ¡Nuevo ${isTaxi ? "🚕 servicio de Taxi" : "🍔 pedido de Delivery"} #${o.code || o.id.slice(0,4)} disponible!`);
                 }
               }
             }
@@ -1277,7 +1652,15 @@
         render();
       });
 
-      // 6. CONFIG LISTENER (Display + Permisos/Promociones sincronizados en vivo en config_prueba)
+      // 6. CONFIG LISTENER (Display + Permisos/Promociones sincronizados en vivo en TODOS los perfiles)
+      onSnapshot(doc(db, COL_CONFIG, "display"), (d) => {
+        if (d.exists() && d.data()) {
+          state.display = { ...DEFAULT_DISPLAY, ...d.data() };
+          applyDisplaySettings(state.display);
+          render();
+        }
+      });
+
       onSnapshot(collection(db, COL_CONFIG), (snap) => {
         snap.forEach(d => {
           const data = d.data();
@@ -1294,6 +1677,26 @@
             enforceIsolatedKitchenStore();
           }
         });
+        render();
+      });
+
+      // 7. REGISTERED STORES / KITCHENS LISTENER
+      onSnapshot(collection(db, COL_STORES), (snap) => {
+        const list = [];
+        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+        list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        state.registeredStores = list;
+        if (state.kitchenSession) {
+          const fresh = list.find(s => s.id === state.kitchenSession.id);
+          if (fresh && fresh.status === "aprobado") {
+            state.kitchenSession = fresh;
+            state.kitchenStoreId = fresh.storeId;
+            localStorage.setItem("av_kitchen_session", JSON.stringify(fresh));
+          } else if (!fresh || fresh.status === "suspendido") {
+            state.kitchenSession = null;
+            localStorage.removeItem("av_kitchen_session");
+          }
+        }
         render();
       });
     }
@@ -1318,7 +1721,12 @@
 
     function renderTopActions() {
       const box = document.getElementById("topActions");
-      let html = "";
+      const soundBtn = `
+        <button class="btn btn-sm ${state.soundEnabled && state.audioUnlocked ? "btn-success" : state.soundEnabled ? "btn-primary" : "btn-secondary"}"
+                title="Activar o silenciar alertas sonoras" onclick="window._toggleGlobalSound()">
+          ${state.soundEnabled && state.audioUnlocked ? "🔊 Sonido activo" : state.soundEnabled ? "🔔 Activar sonido" : "🔇 Silencio"}
+        </button>`;
+      let html = soundBtn;
       if (state.role === "cliente" && state.clientSession) {
         const myN = getMyNotifs("cliente", state.clientSession.id);
         const unread = myN.filter(n => !n.read).length;
@@ -1336,19 +1744,18 @@
             🔔${unread ? `<span class="bell-badge">${unread}</span>` : ""}
           </button>
           <button class="btn btn-sm ${state.driverShiftOn ? "btn-success" : "btn-primary"}" onclick="window._toggleShift('driver')">
-            ${state.driverShiftOn ? "🔊 Turno Activo" : "▶️ Iniciar Turno"}
+            ${state.driverShiftOn ? "🟢 Turno Activo" : "▶️ Iniciar Turno"}
           </button>
           <button class="btn btn-sm btn-danger" onclick="window._logoutDriver()">Salir</button>`;
-      } else if (state.role === "restaurante") {
-        const myN = getMyNotifs("restaurante", state.kitchenStoreId);
+      } else if (state.role === "restaurante" && state.kitchenSession) {
+        const myN = getMyNotifs("restaurante", state.kitchenSession.storeId);
         const unread = myN.filter(n => !n.read).length;
         html += `
           <button class="bell-btn" title="Buzón de Cocina" onclick="window._openNotifs('restaurante')">
             🔔${unread ? `<span class="bell-badge">${unread}</span>` : ""}
           </button>
-          <button class="btn btn-sm ${state.kitchenShiftOn ? "btn-success" : "btn-primary"}" onclick="window._toggleShift('kitchen')">
-            ${state.kitchenShiftOn ? "🔊 Alarma Activa" : "▶️ Iniciar Turno"}
-          </button>`;
+          <button class="btn btn-sm btn-secondary" onclick="window._openKitchenChangePassModal()">🔑 Clave</button>
+          <button class="btn btn-sm btn-danger" onclick="window._logoutKitchen()">Salir</button>`;
       } else if (state.role === "admin") {
         html += `
           <button class="btn btn-sm btn-primary" onclick="window._openBroadcastModal()">📢 Aviso</button>
@@ -1375,6 +1782,7 @@
 
     // ===================== CLIENTE: AUTH & PROFILE =====================
     function renderClientAuth() {
+      const dr = state.clientRegDraft;
       return `
         <div class="card" style="max-width:480px;margin:10px auto;">
           <div class="card-header">
@@ -1387,7 +1795,8 @@
           ${state.clientAuthTab === "login" ? `
             <div class="form-group">
               <label>Correo electrónico registrado</label>
-              <input id="cLoginEmail" type="email" placeholder="ejemplo@correo.com" />
+              <input id="cLoginEmail" type="email" value="${esc(state.clientLoginEmail)}" class="${fieldErrCls('cLoginEmail')}" placeholder="ejemplo@correo.com" oninput="window._onClientLoginInput(this.value)" />
+              ${fieldErrHtml('cLoginEmail')}
             </div>
             <button class="btn btn-primary btn-block" onclick="window._loginClient()">Entrar a mi cuenta</button>
             ${state.clients.length ? `
@@ -1410,29 +1819,54 @@
                 <small style="color:var(--muted);font-size:0.74rem;text-align:center;">Ayuda al conductor de Taxi a identificarte más rápido. No es obligatoria.</small>
               </div>
             </div>
-            <div class="form-group"><label>Nombre y Apellido *</label><input id="cRegName" placeholder="Ej. Valeria Rosas Castro" /></div>
-            <div class="grid grid-2">
-              <div class="form-group"><label>Correo electrónico *</label><input id="cRegEmail" type="email" placeholder="valeria@correo.com" /></div>
-              <div class="form-group"><label>Teléfono *</label><input id="cRegPhone" placeholder="+34 600 000 000" /></div>
+            <div class="form-group">
+              <label>Nombre y Apellido * <small style="font-weight:400;">(acepta tildes y ñ)</small></label>
+              <input id="cRegName" value="${esc(dr.name)}" class="${fieldErrCls('cRegName')}" placeholder="Ej. María José Núñez" oninput="window._onClientRegDraft('name', this.value)" />
+              ${fieldErrHtml('cRegName')}
             </div>
             <div class="grid grid-2">
-              <div class="form-group"><label>DNI / NIE (Opcional)</label><input id="cRegDni" placeholder="Ej. 12345678A" /></div>
-              <div class="form-group"><label>Dirección habitual</label><input id="cRegAddr" placeholder="Ej. C/ Postas 12, Aranda" /></div>
+              <div class="form-group">
+                <label>Correo electrónico *</label>
+                <input id="cRegEmail" type="email" value="${esc(dr.email)}" class="${fieldErrCls('cRegEmail')}" placeholder="valeria@correo.com" oninput="window._onClientRegDraft('email', this.value)" />
+                ${fieldErrHtml('cRegEmail')}
+              </div>
+              <div class="form-group">
+                <label>Teléfono *</label>
+                <input id="cRegPhone" value="${esc(dr.phone)}" class="${fieldErrCls('cRegPhone')}" placeholder="+34 600 000 000" oninput="window._onClientRegDraft('phone', this.value)" />
+                ${fieldErrHtml('cRegPhone')}
+              </div>
+            </div>
+            <div class="grid grid-2">
+              <div class="form-group">
+                <label>DNI / NIE (Opcional)</label>
+                <input id="cRegDni" value="${esc(dr.dni)}" placeholder="Ej. 12345678A" oninput="window._onClientRegDraft('dni', this.value)" />
+              </div>
+              <div class="form-group">
+                <label>Dirección habitual</label>
+                <input id="cRegAddr" value="${esc(dr.address)}" placeholder="Ej. C/ Postas 12, Aranda" oninput="window._onClientRegDraft('address', this.value)" />
+              </div>
             </div>
             <div class="form-group" style="display:flex;align-items:flex-start;gap:8px;margin-top:6px;">
-              <input id="cRegRgpd" type="checkbox" style="width:auto;margin-top:3px;" checked />
+              <input id="cRegRgpd" type="checkbox" style="width:auto;margin-top:3px;" ${dr.rgpd ? "checked" : ""} onchange="window._onClientRegDraft('rgpd', this.checked)" />
               <label for="cRegRgpd" style="margin:0;font-size:0.76rem;color:var(--muted);cursor:pointer;">
                 Acepto la <a href="#" onclick="event.preventDefault();window._openRgpdModal()">Política de Privacidad y Protección de Datos (RGPD - UE)</a> de Aranda Ven.
               </label>
             </div>
+            ${fieldErrHtml('cRegRgpd')}
             <button class="btn btn-primary btn-block" style="margin-top:8px;" onclick="window._registerClient()">Registrarme y Entrar</button>
           `}
         </div>`;
     }
 
-    window._setClientAuthTab = (t) => { state.clientAuthTab = t; render(); };
+    window._setClientAuthTab = (t) => { state.clientAuthTab = t; clearFormErrors("c"); render(); };
+    window._onClientLoginInput = (v) => { state.clientLoginEmail = v; setFormError("cLoginEmail", ""); };
+    window._onClientRegDraft = (k, v) => {
+      state.clientRegDraft[k] = v;
+      const errMap = { name: "cRegName", email: "cRegEmail", phone: "cRegPhone", rgpd: "cRegRgpd" };
+      if (errMap[k]) setFormError(errMap[k], "");
+    };
     window._onClientPhoto = async (inp) => {
-      state.tempClientPhoto = await compressImage(inp.files[0]);
+      state.tempClientPhoto = await compressImage(inp.files[0], 480, 0.78, 130000);
       render();
     };
     window._openRgpdModal = () => {
@@ -1449,18 +1883,31 @@
     };
 
     window._registerClient = async () => {
-      const name = document.getElementById("cRegName").value.trim();
-      const email = normStr(document.getElementById("cRegEmail").value);
-      const phone = document.getElementById("cRegPhone").value.trim();
-      const dni = normDni(document.getElementById("cRegDni").value);
-      const address = document.getElementById("cRegAddr").value.trim();
-      const rgpd = document.getElementById("cRegRgpd").checked;
-      if (!name || !email || !phone) return showToast("⚠️ Completa Nombre, Correo y Teléfono.");
-      if (!rgpd) return showToast("⚠️ Debes aceptar la Política de Protección de Datos (RGPD).");
+      clearFormErrors("cReg");
+      const name = (document.getElementById("cRegName")?.value || state.clientRegDraft.name || "").trim();
+      const emailRaw = (document.getElementById("cRegEmail")?.value || state.clientRegDraft.email || "").trim();
+      const email = normStr(emailRaw);
+      const phone = (document.getElementById("cRegPhone")?.value || state.clientRegDraft.phone || "").trim();
+      const dni = normDni(document.getElementById("cRegDni")?.value || state.clientRegDraft.dni || "");
+      const address = (document.getElementById("cRegAddr")?.value || state.clientRegDraft.address || "").trim();
+      const rgpd = document.getElementById("cRegRgpd") ? document.getElementById("cRegRgpd").checked : !!state.clientRegDraft.rgpd;
+
+      state.clientRegDraft = { name, email: emailRaw, phone, dni, address, rgpd };
+      let hasErr = false;
+      if (!name) { setFormError("cRegName", "Escribe tu nombre y apellido."); hasErr = true; }
+      else if (!REGEX_PERSON_ES.test(name)) { setFormError("cRegName", "Usa solo letras (se permiten acentos, ñ, ü, espacios y guiones)."); hasErr = true; }
+      if (!email || !REGEX_EMAIL.test(email)) { setFormError("cRegEmail", "Ingresa un correo electrónico válido (ej. nombre@correo.com)."); hasErr = true; }
+      if (!phone || !REGEX_PHONE.test(phone)) { setFormError("cRegPhone", "Ingresa un teléfono válido (mínimo 7 dígitos)."); hasErr = true; }
+      if (!rgpd) { setFormError("cRegRgpd", "Debes aceptar la Política de Privacidad (RGPD)."); hasErr = true; }
+      if (hasErr) {
+        render();
+        return showToast("⚠️ Revisa los campos marcados en rojo.");
+      }
 
       const existing = state.clients.find(c => normStr(c.email) === email);
       if (existing) {
         clearClientFormMemory();
+        state.clientRegDraft = { name: "", email: "", phone: "", dni: "", address: "", rgpd: true };
         state.clientSession = existing;
         localStorage.setItem("av_client_session", JSON.stringify(existing));
         state.selectedStoreId = null;
@@ -1476,6 +1923,7 @@
         createdAtMs: Date.now()
       });
       clearClientFormMemory();
+      state.clientRegDraft = { name: "", email: "", phone: "", dni: "", address: "", rgpd: true };
       state.clientSession = { id: ref.id, name, email, phone, dni, address, photo };
       localStorage.setItem("av_client_session", JSON.stringify(state.clientSession));
       state.selectedStoreId = null;
@@ -1485,10 +1933,19 @@
     };
 
     window._loginClient = () => {
-      const email = normStr(document.getElementById("cLoginEmail").value);
-      if (!email) return showToast("⚠️ Ingresa tu correo electrónico.");
+      clearFormErrors("cLogin");
+      const email = normStr(document.getElementById("cLoginEmail")?.value || state.clientLoginEmail);
+      if (!email || !REGEX_EMAIL.test(email)) {
+        setFormError("cLoginEmail", "Escribe un correo electrónico válido.");
+        render();
+        return showToast("⚠️ Ingresa un correo electrónico válido.");
+      }
       const found = state.clients.find(c => normStr(c.email) === email);
-      if (!found) return showToast("❌ No encontramos ese correo. Crea una cuenta nueva.");
+      if (!found) {
+        setFormError("cLoginEmail", "Este correo no está registrado todavía. Ve a 'Crear cuenta'.");
+        render();
+        return showToast("❌ No encontramos ese correo. Crea una cuenta nueva.");
+      }
       clearClientFormMemory();
       state.clientSession = found;
       localStorage.setItem("av_client_session", JSON.stringify(found));
@@ -1575,6 +2032,27 @@
     function cartFoodSubtotal() {
       return state.cart.reduce((s, i) => s + i.price * i.qty, 0) + state.extraStopItems.reduce((s, i) => s + i.price * i.qty, 0);
     }
+    function getCartPricingBreakdown() {
+      const mainStoreId = state.cart[0]?.storeId || null;
+      const extraStoreId = state.extraStopItems[0]?.storeId || null;
+      const hasExtra = state.extraStopItems.length > 0;
+      const pMain = mainStoreId ? calculatePromoForItems(mainStoreId, state.cart, DELIVERY_FEE) : { rawSubtotal: 0, promoDiscount: 0, deliveryDiscount: 0, promoLabel: "", hint: "" };
+      const pExtra = extraStoreId ? calculatePromoForItems(extraStoreId, state.extraStopItems, 0) : { rawSubtotal: 0, promoDiscount: 0, deliveryDiscount: 0, promoLabel: "", hint: "" };
+      const subtotalOriginal = +(pMain.rawSubtotal + pExtra.rawSubtotal).toFixed(2);
+      const promoDiscount = +(pMain.promoDiscount + pExtra.promoDiscount).toFixed(2);
+      const deliveryDiscount = +pMain.deliveryDiscount.toFixed(2);
+      const subtotalAfterPromo = +Math.max(0, subtotalOriginal - promoDiscount).toFixed(2);
+      const deliveryFeeNet = +Math.max(0, DELIVERY_FEE - deliveryDiscount).toFixed(2);
+      const extraFee = hasExtra ? EXTRA_STOP_FEE : 0;
+      const tip = Number(state.checkoutTip || 0);
+      const total = +(subtotalAfterPromo + deliveryFeeNet + extraFee + tip).toFixed(2);
+      const labels = [pMain.promoLabel, pExtra.promoLabel].filter(Boolean).join(" + ");
+      const hint = pMain.hint || pExtra.hint || "";
+      return {
+        pMain, pExtra, subtotalOriginal, promoDiscount, deliveryDiscount,
+        subtotalAfterPromo, deliveryFeeNet, extraFee, tip, total, promoLabel: labels, hint
+      };
+    }
 
     function renderClientModule() {
       if (!state.clientSession) return renderClientAuth();
@@ -1645,8 +2123,9 @@
       if (!state.config.rolePermissions.clienteCanDelivery) {
         return `<div class="card"><div class="alert-box alert-danger">⏸️ El servicio de Delivery está pausado temporalmente por Administración.</div></div>`;
       }
+      const allStores = getAllStores();
       if (state.selectedStoreId) {
-        const store = STORES.find(s => s.id === state.selectedStoreId);
+        const store = allStores.find(s => s.id === state.selectedStoreId);
         if (store) return renderClientStoreMenu(store);
       }
 
@@ -1654,7 +2133,7 @@
         <div class="card">
           <div class="card-header" style="margin-bottom:10px;">
             <div class="card-title">🍔 Delivery en Aranda de Duero</div>
-            <small style="color:var(--muted);">${STORES.length} comercios disponibles</small>
+            <small style="color:var(--muted);">${allStores.length} comercios disponibles</small>
           </div>
           <div class="search-wrap">
             <span class="search-icon">🔍</span>
@@ -1678,7 +2157,7 @@
 
     function getFilteredStores() {
       const q = normStr(state.deliverySearch);
-      return STORES.filter(s => {
+      return getAllStores().filter(s => {
         if (state.deliveryCategory !== "todos" && s.category !== state.deliveryCategory) return false;
         if (!q) return true;
         const promo = getStorePromo(s);
@@ -1786,10 +2265,16 @@
                 </div>
               </div>`;
           }).join("")}
-          ${state.cart.length ? `
-            <button class="btn btn-primary btn-block" style="margin-top:10px;padding:12px;" onclick="window._setClientTab('carrito')">
-              🛒 Ir al Carrito y Pagar (${cartCount()} art. · ${fmtEur(cartFoodSubtotal())}) →
-            </button>` : ""}
+          ${(() => {
+            if (!state.cart.length) return "";
+            const prc = getCartPricingBreakdown();
+            return `
+              ${prc.hint ? `<div class="alert-box" style="margin-top:8px;">${esc(prc.hint)}</div>` : ""}
+              ${prc.promoDiscount > 0 ? `<div class="alert-box alert-success" style="margin-top:8px;">🎁 <strong>¡Promoción aplicada (${esc(prc.promoLabel)})!</strong> Ahorras <strong>-${fmtEur(prc.promoDiscount)}</strong> en tu pedido.</div>` : ""}
+              <button class="btn btn-primary btn-block" style="margin-top:10px;padding:12px;" onclick="window._setClientTab('carrito')">
+                🛒 Ir al Carrito y Pagar (${cartCount()} art. · ${fmtEur(prc.subtotalAfterPromo)}${prc.promoDiscount > 0 ? ` · Dto -${fmtEur(prc.promoDiscount)}` : ""}) →
+              </button>`;
+          })()}
         </div>`;
     }
 
@@ -1846,7 +2331,7 @@
     window._backToDeliveryHome = () => { state.selectedStoreId = null; render(); };
 
     window._addToCart = (storeId, prodId, delta) => {
-      const store = STORES.find(s => s.id === storeId);
+      const store = getStoreById(storeId);
       const prod = store.products.find(p => p.id === prodId);
       state.taxiPendingCheckout = false;
       const idx = state.cart.findIndex(i => i.id === prodId && i.storeId === storeId);
@@ -1912,7 +2397,7 @@
               <div style="font-size:1.15rem;font-weight:800;color:var(--primary-dark);">${fmtEur(z.baseFare)}</div>
             </div>
 
-            ${renderTipAndPaymentBlock(total, z.baseFare, 0, 0, true)}
+            ${renderTipAndPaymentBlock(total, z.baseFare, 0, 0, true, 0, "", 0)}
 
             <button class="btn btn-primary btn-block" style="padding:13px;font-size:0.98rem;margin-top:12px;" onclick="window._confirmTaxiOrder()">
               ✅ Confirmar y Pagar Taxi (${fmtEur(total)})
@@ -1920,14 +2405,14 @@
           </div>`;
       }
 
-      const mainStore = STORES.find(s => s.id === state.cart[0].storeId) || STORES[0];
-      const nearbyStores = STORES.filter(s => mainStore.nearby.includes(s.id));
-      const extraStore = STORES.find(s => s.id === state.extraStopStoreId) || nearbyStores[0];
-      const hasExtraItems = state.extraStopItems.length > 0;
-      const subtotal = cartFoodSubtotal();
-      const extraFee = hasExtraItems ? EXTRA_STOP_FEE : 0;
-      const tip = Number(state.checkoutTip || 0);
-      const total = subtotal + DELIVERY_FEE + extraFee + tip;
+      const allStores = getAllStores();
+      const mainStore = allStores.find(s => s.id === state.cart[0].storeId) || allStores[0];
+      const nearbyStores = allStores.filter(s => (mainStore.nearby || []).includes(s.id) && s.id !== mainStore.id);
+      const extraStore = allStores.find(s => s.id === state.extraStopStoreId) || nearbyStores[0] || allStores.find(s => s.id !== mainStore.id);
+      const prc = getCartPricingBreakdown();
+      const subtotal = prc.subtotalOriginal;
+      const extraFee = prc.extraFee;
+      const total = prc.total;
       const defAddr = state.checkoutAddress || state.clientSession?.address || "Plaza Mayor 4, Aranda de Duero";
 
       return `
@@ -1993,7 +2478,10 @@
             </div>
           </div>
 
-          ${renderTipAndPaymentBlock(total, subtotal, DELIVERY_FEE, extraFee, false)}
+          ${prc.hint ? `<div class="alert-box" style="margin-top:10px;">${esc(prc.hint)}</div>` : ""}
+          ${prc.promoDiscount > 0 || prc.deliveryDiscount > 0 ? `<div class="alert-box alert-success" style="margin-top:10px;">🎁 <strong>Promoción aplicada (${esc(prc.promoLabel)}):</strong> descuento automático de <strong>-${fmtEur(prc.promoDiscount + prc.deliveryDiscount)}</strong> reflejado en el total final.</div>` : ""}
+
+          ${renderTipAndPaymentBlock(total, subtotal, DELIVERY_FEE, extraFee, false, prc.promoDiscount, prc.promoLabel, prc.deliveryDiscount)}
 
           <button class="btn btn-primary btn-block" style="padding:13px;font-size:0.98rem;margin-top:12px;" onclick="window._confirmDeliveryOrder()">
             💳 Pagar y Enviar Pedido (${fmtEur(total)})
@@ -2001,7 +2489,7 @@
         </div>`;
     }
 
-    function renderTipAndPaymentBlock(total, baseAmount, deliveryFee, extraFee, isTaxi) {
+    function renderTipAndPaymentBlock(total, baseAmount, deliveryFee, extraFee, isTaxi, promoDiscount = 0, promoLabel = "", deliveryDiscount = 0) {
       return `
         <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
           <div style="margin-bottom:12px;">
@@ -2088,7 +2576,8 @@
 
           <div style="background:var(--row-bg);padding:12px;border-radius:10px;border:1px solid var(--border);font-size:0.88rem;">
             <div style="display:flex;justify-content:space-between;"><span>${isTaxi ? "Tarifa base del trayecto" : "Subtotal productos"}:</span><span>${fmtEur(baseAmount)}</span></div>
-            ${!isTaxi ? `<div style="display:flex;justify-content:space-between;"><span>Envío base:</span><span>${fmtEur(deliveryFee)}</span></div>` : ""}
+            ${promoDiscount > 0 ? `<div style="display:flex;justify-content:space-between;color:var(--success);font-weight:700;"><span>🎁 Descuento aplicado (${esc(promoLabel || "Promoción")}):</span><span>-${fmtEur(promoDiscount)}</span></div>` : ""}
+            ${!isTaxi ? `<div style="display:flex;justify-content:space-between;"><span>Envío base:</span><span>${deliveryDiscount > 0 ? `<s style="opacity:.6;margin-right:4px;">${fmtEur(deliveryFee)}</s> <strong style="color:var(--success);">${fmtEur(Math.max(0, deliveryFee - deliveryDiscount))}</strong>` : fmtEur(deliveryFee)}</span></div>` : ""}
             ${extraFee > 0 ? `<div style="display:flex;justify-content:space-between;color:var(--accent);"><span>Tarifa Parada Extra (sub-orden vinculada):</span><span>${fmtEur(extraFee)}</span></div>` : ""}
             <div style="display:flex;justify-content:space-between;"><span>Propina chofer:</span><span>${fmtEur(state.checkoutTip)}</span></div>
             <div style="display:flex;justify-content:space-between;font-size:1.1rem;font-weight:800;color:var(--success);margin-top:6px;padding-top:6px;border-top:1px solid var(--border);">
@@ -2109,7 +2598,7 @@
     };
     window._pickExtraStore = (sid) => { state.extraStopStoreId = sid; state.extraStopItems = []; render(); };
     window._addExtraItem = (storeId, prodId, delta) => {
-      const st = STORES.find(s => s.id === storeId);
+      const st = getStoreById(storeId);
       const pr = st.products.find(p => p.id === prodId);
       const idx = state.extraStopItems.findIndex(i => i.id === prodId && i.storeId === storeId);
       if (idx >= 0) {
@@ -2176,7 +2665,8 @@
       if (!addr) return showToast("⚠️ Indica tu dirección de entrega.");
       if (!validateDemoPayment()) return;
 
-      const mainStore = STORES.find(s => s.id === state.cart[0].storeId) || STORES[0];
+      const allStores = getAllStores();
+      const mainStore = allStores.find(s => s.id === state.cart[0].storeId) || allStores[0];
       const allergies = (document.getElementById("chkAllergies")?.value || state.checkoutAllergies || "").trim();
       const paySummary = getPayMethodSummary();
       const hasExtra = state.extraStopItems.length > 0;
@@ -2184,14 +2674,17 @@
       const sharedDeliveryPin = genPin();
       const groupId = hasExtra ? `GRP-${Date.now()}-${genCode()}` : "";
 
-      // Sub-orden 1: Comercio Principal
-      const sub1 = +state.cart.reduce((s, i) => s + i.price * i.qty, 0).toFixed(2);
+      // Sub-orden 1: Comercio Principal (con descuento real de promoción aplicada)
+      const promo1 = calculatePromoForItems(mainStore.id, state.cart, DELIVERY_FEE);
+      const sub1Original = promo1.rawSubtotal;
+      const sub1 = +Math.max(0, sub1Original - promo1.promoDiscount).toFixed(2);
+      const delFee1 = +Math.max(0, DELIVERY_FEE - promo1.deliveryDiscount).toFixed(2);
       const app1 = +(sub1 * APP_FEE_FOOD_PCT).toFixed(2);
       const storeW1 = +(sub1 - app1).toFixed(2);
       const driverW1 = +(DELIVERY_FEE + tip).toFixed(2);
-      const total1 = +(sub1 + DELIVERY_FEE + tip).toFixed(2);
+      const total1 = +(sub1 + delFee1 + tip).toFixed(2);
       const code1 = genCode();
-      const extraStore = hasExtra ? (STORES.find(s => s.id === state.extraStopItems[0].storeId) || null) : null;
+      const extraStore = hasExtra ? (allStores.find(s => s.id === state.extraStopItems[0].storeId) || null) : null;
 
       const order1 = {
         code: code1,
@@ -2212,8 +2705,12 @@
         originLabel: mainStore.address,
         destLabel: addr,
         payMethod: paySummary,
+        subtotalOriginal: sub1Original,
+        promoDiscount: promo1.promoDiscount,
+        deliveryDiscount: promo1.deliveryDiscount,
+        promoLabel: promo1.promoLabel,
         subtotal: sub1,
-        deliveryFee: DELIVERY_FEE,
+        deliveryFee: delFee1,
         extraStopFee: 0,
         tip,
         postTip: 0,
@@ -2248,9 +2745,11 @@
         orderId: ref1.id
       });
 
-      // Sub-orden 2: Parada Extra independiente vinculada por groupId
+      // Sub-orden 2: Parada Extra independiente vinculada por groupId (con descuento real de promoción si aplica)
       if (hasExtra && extraStore) {
-        const sub2 = +state.extraStopItems.reduce((s, i) => s + i.price * i.qty, 0).toFixed(2);
+        const promo2 = calculatePromoForItems(extraStore.id, state.extraStopItems, 0);
+        const sub2Original = promo2.rawSubtotal;
+        const sub2 = +Math.max(0, sub2Original - promo2.promoDiscount).toFixed(2);
         const app2 = +(sub2 * APP_FEE_FOOD_PCT).toFixed(2);
         const storeW2 = +(sub2 - app2).toFixed(2);
         const driverW2 = +EXTRA_STOP_FEE.toFixed(2);
@@ -2277,6 +2776,10 @@
           originLabel: extraStore.address,
           destLabel: addr,
           payMethod: paySummary,
+          subtotalOriginal: sub2Original,
+          promoDiscount: promo2.promoDiscount,
+          deliveryDiscount: 0,
+          promoLabel: promo2.promoLabel,
           subtotal: sub2,
           deliveryFee: 0,
           extraStopFee: EXTRA_STOP_FEE,
@@ -2372,7 +2875,7 @@
 
       const ref = await addDoc(collection(db, COL_ORDERS), orderObj);
       await notifyCompatibleDrivers("taxi", {
-        title: `🚕 Nueva carrera de Taxi #${code}`,
+        title: `🚕 Nuevo servicio de Taxi #${code}`,
         message: `${state.clientSession.name}: ${state.taxiOrigin} → ${destLabel} (Ganancia est. ${fmtEur(walletDriver)})`,
         fromRole: "cliente",
         type: "order",
@@ -2425,7 +2928,7 @@
                 <p style="font-size:0.86rem;margin-bottom:6px;"><strong>${isTaxi ? "Origen:" : "Comercio:"}</strong> ${esc(isTaxi ? o.originLabel : o.storeName)}</p>
                 ${o.linkedStoreName ? `<p style="font-size:0.8rem;color:var(--accent);margin-bottom:6px;">🔗 Vinculado con: ${esc(o.linkedStoreName)}</p>` : ""}
                 <p style="font-size:0.86rem;margin-bottom:6px;"><strong>Destino:</strong> ${esc(o.destLabel || o.address)}</p>
-                <p style="font-size:0.86rem;margin-bottom:6px;"><strong>Total pagado:</strong> ${fmtEur(o.total)} (${esc(o.payMethod || "tarjeta")})</p>
+                <p style="font-size:0.86rem;margin-bottom:6px;"><strong>Total pagado:</strong> ${fmtEur(o.total)} (${esc(o.payMethod || "tarjeta")})${o.promoDiscount > 0 ? ` <span class="badge b-done">🎁 Dto -${fmtEur(o.promoDiscount)}</span>` : ""}</p>
                 ${o.allergies ? `<div class="alert-box alert-danger">⚠️ Alergias enviadas a Cocina: ${esc(o.allergies)}</div>` : ""}
                 <p style="font-size:0.86rem;"><strong>Conductor:</strong> ${o.driverName ? `${esc(o.driverName)} · ${esc(drvVehText)}` : "Buscando conductor compatible..."}</p>
               </div>
@@ -2440,6 +2943,11 @@
               </div>
             </div>
 
+            ${isTaxi ? `
+              <div class="identity-box">
+                🛡️ <strong>Verificación mutua de identidad (Taxi):</strong> Antes de subir, confirma tu nombre y destino con el conductor, verifica su rostro y matrícula abajo y entrega tu <strong>PIN de Abordaje (${esc(o.boardingPin)})</strong> solo al abordar.
+              </div>
+            ` : ""}
             ${o.driverId ? `
               <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
                 <div style="font-size:0.78rem;font-weight:700;color:var(--muted);margin-bottom:4px;">🪪 Identidad verificada del Conductor (toca para ampliar)</div>
@@ -2513,7 +3021,10 @@
                         ⭐ Calificado · Chofer: ${o.review.driverStars}★ ${!isTaxi ? `· Cocina: ${o.review.storeStars}★ ` : ""}· App: ${o.review.appStars}★
                         ${o.review.comment ? `<br><em>"${esc(o.review.comment)}"</em>` : ""}
                       </div>` : ""}
-                    ${o.claim ? `<div class="alert-box alert-danger" style="margin-top:6px;">🚩 Reclamo registrado (${esc(o.claim.status)}): ${esc(o.claim.reason)}</div>` : ""}
+                    ${o.claim ? `<div class="alert-box alert-danger" style="margin-top:6px;">
+                      🚩 Reclamo registrado (${esc(o.claim.status)}): ${esc(o.claim.reason)}${o.claim.detail ? ` — ${esc(o.claim.detail)}` : ""}
+                      ${o.claim.photo ? `<img src="${o.claim.photo}" class="claim-thumb" title="Tocar para ampliar evidencia" onclick="window._previewPhotoModal('Evidencia de Reclamo #${o.code}','${o.claim.photo}')" />` : ""}
+                    </div>` : ""}
                   </div>` : ""}
               </div>`;
           }).join("")}
@@ -2593,9 +3104,22 @@
       showToast(postTip > 0 ? `✅ Reseña enviada y propina de ${fmtEur(postTip)} acreditada al chofer.` : "✅ ¡Gracias por tu reseña!");
     };
 
+    window._onClaimPhotoUpload = async (inp) => {
+      state.tempClaimPhoto = await compressImage(inp.files[0], 1150, 0.85, 320000);
+      state.claimFormError = "";
+      const prev = document.getElementById("claimPhotoPrev");
+      if (prev) prev.innerHTML = state.tempClaimPhoto ? `<img src="${state.tempClaimPhoto}" />` : "📷";
+      const err = document.getElementById("claimPhotoErr");
+      if (err) err.textContent = "";
+    };
+
     window._openClaimModal = (orderId) => {
+      const o = state.orders.find(x => x.id === orderId);
+      const isDelivery = !o || o.serviceType === "delivery";
+      state.tempClaimPhoto = "";
+      state.claimFormError = "";
       openModal(`
-        <h3 style="margin-bottom:10px;">🚩 Reportar Reclamo / Incidencia</h3>
+        <h3 style="margin-bottom:10px;">🚩 Reportar Reclamo / Incidencia ${o ? `#${o.code}` : ""}</h3>
         <div class="form-group">
           <label>Motivo principal</label>
           <select id="clReason">
@@ -2608,7 +3132,16 @@
         </div>
         <div class="form-group">
           <label>Describe lo ocurrido</label>
-          <textarea id="clDetail" rows="3" placeholder="Detalles para revisión de Cocina y Soporte..."></textarea>
+          <textarea id="clDetail" rows="3" placeholder="Detalles del producto equivocado o incidencia para revisión de Comercio y Soporte..."></textarea>
+        </div>
+        <div class="form-group">
+          <div class="photo-box">
+            <div class="photo-preview rect" id="claimPhotoPrev">📷</div>
+            <div class="photo-caption">Foto de evidencia del producto ${isDelivery ? "(Obligatoria en producto equivocado / mal estado)" : "(Opcional)"}</div>
+            <input id="clPhoto" type="file" accept="image/*" style="max-width:260px;font-size:0.78rem;" onchange="window._onClaimPhotoUpload(this)" />
+            <small style="color:var(--muted);font-size:0.73rem;text-align:center;">Toma o adjunta una foto nítida del producto equivocado, dañado o el ticket recibido.</small>
+          </div>
+          <span class="field-error" id="claimPhotoErr"></span>
         </div>
         <button class="btn btn-danger btn-block" onclick="window._submitClaim('${orderId}')">Registrar Reclamo</button>
       `);
@@ -2618,22 +3151,36 @@
       const o = state.orders.find(x => x.id === orderId);
       const reason = document.getElementById("clReason").value;
       const detail = document.getElementById("clDetail").value.trim();
+      const needsPhoto = o && o.serviceType === "delivery" &&
+        (reason === "Producto faltante o equivocado" || reason === "Comida fría o mal estado");
+      if (needsPhoto && !state.tempClaimPhoto) {
+        const err = document.getElementById("claimPhotoErr");
+        if (err) err.textContent = "⚠️ Adjunta una foto del producto recibido para validar este reclamo.";
+        return showToast("⚠️ Por favor adjunta una foto del producto equivocado o dañado.");
+      }
       await updateDoc(doc(db, COL_ORDERS, orderId), {
-        claim: { reason, detail, status: "abierto", createdAtMs: Date.now() }
+        claim: {
+          reason,
+          detail,
+          photo: state.tempClaimPhoto || "",
+          status: "abierto",
+          createdAtMs: Date.now()
+        }
       });
       if (o && o.serviceType === "delivery") {
         await sendNotification({
           targetRole: "restaurante",
           targetId: o.storeId,
           title: `🚩 Nuevo reclamo en pedido #${o.code}`,
-          message: `Motivo: ${reason}. ${detail}`,
+          message: `Motivo: ${reason}. ${detail}${state.tempClaimPhoto ? " (Incluye foto de evidencia)" : ""}`,
           fromRole: "cliente",
           type: "claim",
           orderId
         });
       }
+      state.tempClaimPhoto = "";
       closeModal();
-      showToast("🚩 Reclamo enviado a Soporte y Comercio.");
+      showToast("🚩 Reclamo con evidencia enviado a Soporte y Comercio.");
     };
 
     // ===================== CHAT PRIVADO =====================
@@ -2695,7 +3242,8 @@
           ${state.driverAuthTab === "login" ? `
             <div class="form-group">
               <label>DNI / NIE o Correo electrónico</label>
-              <input id="dLoginKey" placeholder="Ej. X1234567A o chofer@arandaven.es" />
+              <input id="dLoginKey" value="${esc(state.driverLoginKey)}" class="${fieldErrCls('dLoginKey')}" placeholder="Ej. X1234567A o chofer@arandaven.es" oninput="window._onDriverLoginInput(this.value)" />
+              ${fieldErrHtml('dLoginKey')}
             </div>
             <button class="btn btn-primary btn-block" onclick="window._loginDriver()">Ingresar al panel del Conductor</button>
             ${state.drivers.length ? `
@@ -2712,14 +3260,30 @@
             <div class="alert-box alert-danger">⏸️ El registro de nuevos conductores está pausado temporalmente por Administración.</div>
           ` : `
             <div class="alert-box">
-              🛡️ <strong>Expediente Obligatorio:</strong> Adjunta las <strong>3 fotografías obligatorias</strong> (Permiso de Conducir, Rostro y Vehículo) y selecciona tu tipo de vehículo y modalidad operativa.
+              🛡️ <strong>Expediente Obligatorio (Alta Nitidez):</strong> Adjunta las <strong>3 fotografías obligatorias</strong> (Permiso de Conducir legible, Rostro y Vehículo). Se permiten nombres con acentos y ñ.
             </div>
-            <div class="form-group"><label>Nombre completo *</label><input id="dRegName" placeholder="Ej. Carlos Mendoza" /></div>
+            <div class="form-group">
+              <label>Nombre completo * <small style="font-weight:400;">(acepta tildes y ñ)</small></label>
+              <input id="dRegName" value="${esc(state.driverRegDraft.name)}" class="${fieldErrCls('dRegName')}" placeholder="Ej. José Ángel Peña" oninput="window._onDriverRegDraft('name', this.value)" />
+              ${fieldErrHtml('dRegName')}
+            </div>
             <div class="grid grid-2">
-              <div class="form-group"><label>DNI / NIE (Obligatorio) *</label><input id="dRegDni" placeholder="Ej. Y8765432B" /></div>
-              <div class="form-group"><label>Teléfono *</label><input id="dRegPhone" placeholder="+34 611 222 333" /></div>
+              <div class="form-group">
+                <label>DNI / NIE (Obligatorio) *</label>
+                <input id="dRegDni" value="${esc(state.driverRegDraft.dni)}" class="${fieldErrCls('dRegDni')}" placeholder="Ej. Y8765432B" oninput="window._onDriverRegDraft('dni', this.value)" />
+                ${fieldErrHtml('dRegDni')}
+              </div>
+              <div class="form-group">
+                <label>Teléfono *</label>
+                <input id="dRegPhone" value="${esc(state.driverRegDraft.phone)}" class="${fieldErrCls('dRegPhone')}" placeholder="+34 611 222 333" oninput="window._onDriverRegDraft('phone', this.value)" />
+                ${fieldErrHtml('dRegPhone')}
+              </div>
             </div>
-            <div class="form-group"><label>Correo electrónico *</label><input id="dRegEmail" type="email" placeholder="carlos@arandaven.es" /></div>
+            <div class="form-group">
+              <label>Correo electrónico *</label>
+              <input id="dRegEmail" type="email" value="${esc(state.driverRegDraft.email)}" class="${fieldErrCls('dRegEmail')}" placeholder="carlos@arandaven.es" oninput="window._onDriverRegDraft('email', this.value)" />
+              ${fieldErrHtml('dRegEmail')}
+            </div>
 
             <div class="grid grid-2">
               <div class="form-group">
@@ -2743,12 +3307,16 @@
               </div>
             </div>
 
-            <div class="form-group"><label>Descripción del Vehículo y Matrícula *</label><input id="dRegVehicle" placeholder="Ej. Toyota Corolla Gris · 7890-LMN / Moto Yamaha 125" /></div>
+            <div class="form-group">
+              <label>Descripción del Vehículo y Matrícula *</label>
+              <input id="dRegVehicle" value="${esc(state.driverRegDraft.vehicle)}" class="${fieldErrCls('dRegVehicle')}" placeholder="Ej. Toyota Corolla Gris · 7890-LMN / Moto Yamaha 125" oninput="window._onDriverRegDraft('vehicle', this.value)" />
+              ${fieldErrHtml('dRegVehicle')}
+            </div>
 
-            <div class="grid grid-3" style="margin-bottom:12px;">
+            <div class="grid grid-3" style="margin-bottom:6px;">
               <div class="photo-box">
                 <div class="photo-preview rect">${state.tempDriverLicensePhoto ? `<img src="${state.tempDriverLicensePhoto}" />` : "🪪"}</div>
-                <div class="photo-caption">1. Permiso Conducir *</div>
+                <div class="photo-caption">1. Permiso Conducir (HD) *</div>
                 <input type="file" accept="image/*" style="font-size:0.72rem;" onchange="window._onDriverPhotoUpload('license', this)" />
               </div>
               <div class="photo-box">
@@ -2762,13 +3330,20 @@
                 <input type="file" accept="image/*" style="font-size:0.72rem;" onchange="window._onDriverPhotoUpload('vehicle', this)" />
               </div>
             </div>
+            ${fieldErrHtml('dRegPhotos')}
 
-            <button class="btn btn-primary btn-block" onclick="window._registerDriver()">Enviar expediente y solicitar alta</button>
+            <button class="btn btn-primary btn-block" style="margin-top:8px;" onclick="window._registerDriver()">Enviar expediente y solicitar alta</button>
           `}
         </div>`;
     }
 
-    window._setDriverAuthTab = (t) => { state.driverAuthTab = t; render(); };
+    window._setDriverAuthTab = (t) => { state.driverAuthTab = t; clearFormErrors("d"); render(); };
+    window._onDriverLoginInput = (v) => { state.driverLoginKey = v; setFormError("dLoginKey", ""); };
+    window._onDriverRegDraft = (k, v) => {
+      state.driverRegDraft[k] = v;
+      const errMap = { name: "dRegName", dni: "dRegDni", phone: "dRegPhone", email: "dRegEmail", vehicle: "dRegVehicle" };
+      if (errMap[k]) setFormError(errMap[k], "");
+    };
     window._onDriverVehTypeChange = (vt) => {
       state.regDriverVehicleType = vt;
       if (vt === "bicicleta_moto") state.regDriverModality = "solo_delivery";
@@ -2776,27 +3351,47 @@
     };
     window._onDriverModalityChange = (mod) => { state.regDriverModality = mod; };
     window._onDriverPhotoUpload = async (kind, inp) => {
-      const dataUrl = await compressImage(inp.files[0], 260);
-      if (kind === "license") state.tempDriverLicensePhoto = dataUrl;
-      if (kind === "face") state.tempDriverFacePhoto = dataUrl;
-      if (kind === "vehicle") state.tempDriverVehiclePhoto = dataUrl;
+      const f = inp.files[0];
+      if (!f) return;
+      if (kind === "license") {
+        // Alta nitidez para leer todos los datos del permiso de conducción
+        state.tempDriverLicensePhoto = await compressImage(f, 1280, 0.88, 420000);
+      } else if (kind === "face") {
+        state.tempDriverFacePhoto = await compressImage(f, 640, 0.80, 150000);
+      } else if (kind === "vehicle") {
+        state.tempDriverVehiclePhoto = await compressImage(f, 960, 0.82, 230000);
+      }
+      setFormError("dRegPhotos", "");
       render();
     };
 
     window._registerDriver = async () => {
-      const name = document.getElementById("dRegName").value.trim();
-      const dni = normDni(document.getElementById("dRegDni").value);
-      const phone = document.getElementById("dRegPhone").value.trim();
-      const email = normStr(document.getElementById("dRegEmail").value);
-      const vehicle = document.getElementById("dRegVehicle").value.trim();
+      clearFormErrors("dReg");
+      const name = (document.getElementById("dRegName")?.value || state.driverRegDraft.name || "").trim();
+      const dniRaw = (document.getElementById("dRegDni")?.value || state.driverRegDraft.dni || "").trim();
+      const dni = normDni(dniRaw);
+      const phone = (document.getElementById("dRegPhone")?.value || state.driverRegDraft.phone || "").trim();
+      const emailRaw = (document.getElementById("dRegEmail")?.value || state.driverRegDraft.email || "").trim();
+      const email = normStr(emailRaw);
+      const vehicle = (document.getElementById("dRegVehicle")?.value || state.driverRegDraft.vehicle || "").trim();
       const vehicleType = state.regDriverVehicleType;
       const modality = vehicleType === "bicicleta_moto" ? "solo_delivery" : state.regDriverModality;
 
-      if (!name || !dni || !phone || !email || !vehicle) {
-        return showToast("⚠️ Completa Nombre, DNI/NIE, Teléfono, Correo y Vehículo.");
-      }
+      state.driverRegDraft = { name, dni: dniRaw, phone, email: emailRaw, vehicle };
+      let hasErr = false;
+      if (!name) { setFormError("dRegName", "Escribe tu nombre completo."); hasErr = true; }
+      else if (!REGEX_PERSON_ES.test(name)) { setFormError("dRegName", "Usa solo letras (se aceptan acentos, ñ, ü, espacios y guiones)."); hasErr = true; }
+      if (!dni || dni.length < 5) { setFormError("dRegDni", "Ingresa un DNI o NIE válido (mínimo 5 caracteres)."); hasErr = true; }
+      if (!phone || !REGEX_PHONE.test(phone)) { setFormError("dRegPhone", "Ingresa un teléfono válido (mínimo 7 dígitos)."); hasErr = true; }
+      if (!email || !REGEX_EMAIL.test(email)) { setFormError("dRegEmail", "Ingresa un correo electrónico válido."); hasErr = true; }
+      if (!vehicle) { setFormError("dRegVehicle", "Indica el modelo, color y matrícula del vehículo."); hasErr = true; }
       if (!state.tempDriverLicensePhoto || !state.tempDriverFacePhoto || !state.tempDriverVehiclePhoto) {
-        return showToast("⚠️ Debes subir las 3 fotos obligatorias (Permiso de conducir, Rostro y Vehículo).");
+        setFormError("dRegPhotos", "Faltan fotografías: debes adjuntar las 3 fotos obligatorias (Permiso, Rostro y Vehículo).");
+        hasErr = true;
+      }
+      if (hasErr) {
+        render();
+        return showToast("⚠️ Revisa los campos marcados en rojo antes de enviar.");
       }
 
       const blacklisted = state.blacklist.find(b =>
@@ -2832,6 +3427,7 @@
       state.tempDriverLicensePhoto = "";
       state.tempDriverFacePhoto = "";
       state.tempDriverVehiclePhoto = "";
+      state.driverRegDraft = { name: "", dni: "", phone: "", email: "", vehicle: "" };
       state.driverSession = { id: ref.id, ...docData };
       localStorage.setItem("av_driver_session", JSON.stringify(state.driverSession));
       showToast("⏳ Expediente enviado. Queda pendiente de aprobación por Administración en Flota.");
@@ -2854,15 +3450,24 @@
       const pending = getCompatibleAvailableOrders(drv);
       if (pending.length > 0) {
         playNotifChime();
-        showToast(`📡 Tienes ${pending.length} carrera(s) compatible(s) pendiente(s) esperando aceptación.`, 4500);
+        showToast(`📡 Tienes ${pending.length} pedido(s) o servicio(s) compatible(s) esperando aceptación.`, 4500);
       }
     }
 
     window._loginDriver = () => {
-      const k = document.getElementById("dLoginKey").value.trim();
-      if (!k) return showToast("⚠️ Ingresa tu DNI/NIE o correo.");
+      clearFormErrors("dLogin");
+      const k = (document.getElementById("dLoginKey")?.value || state.driverLoginKey || "").trim();
+      if (!k) {
+        setFormError("dLoginKey", "Ingresa tu DNI/NIE o correo electrónico registrado.");
+        render();
+        return showToast("⚠️ Ingresa tu DNI/NIE o correo.");
+      }
       const found = state.drivers.find(d => normDni(d.dni) === normDni(k) || normStr(d.email) === normStr(k));
-      if (!found) return showToast("❌ Conductor no encontrado.");
+      if (!found) {
+        setFormError("dLoginKey", "No encontramos ningún conductor con ese DNI/NIE o correo.");
+        render();
+        return showToast("❌ Conductor no encontrado.");
+      }
       state.driverSession = found;
       localStorage.setItem("av_driver_session", JSON.stringify(found));
       notifyPendingRidesOnDriverLogin(found);
@@ -2936,8 +3541,8 @@
         </div>
 
         <div class="subtabs">
-          <button class="subtab ${state.driverSubTab === "carreras" ? "active" : ""}" onclick="window._setDriverTab('carreras')">
-            🚦 Carreras (${myActive.length + available.length})
+          <button class="subtab ${state.driverSubTab === "pedidos" ? "active" : ""}" onclick="window._setDriverTab('pedidos')">
+            🚦 Pedidos y Servicios (${myActive.length + available.length})
           </button>
           <button class="subtab ${state.driverSubTab === "billetera" ? "active" : ""}" onclick="window._setDriverTab('billetera')">
             💰 Mi Billetera & Historial
@@ -2949,64 +3554,64 @@
 
         ${state.driverSubTab === "buzon" ? `
           <div class="back-bar">
-            <button class="btn btn-sm btn-secondary" onclick="window._setDriverTab('carreras')">← Atrás</button>
+            <button class="btn btn-sm btn-secondary" onclick="window._setDriverTab('pedidos')">← Atrás</button>
             <div class="back-bar-title">Notificaciones del Conductor</div>
           </div>
           ${renderNotifInbox(myNotifs, "Centro de Notificaciones — Conductor (Respaldo Auditable)")}` : ""}
 
         ${state.driverSubTab === "billetera" ? `
           <div class="back-bar">
-            <button class="btn btn-sm btn-secondary" onclick="window._setDriverTab('carreras')">← Atrás</button>
+            <button class="btn btn-sm btn-secondary" onclick="window._setDriverTab('pedidos')">← Atrás</button>
             <div class="back-bar-title">Mi Billetera & Historial</div>
           </div>
           <div class="grid grid-3" style="margin-bottom:14px;">
-            <div class="kpi"><div class="label">Carreras + Propinas</div><div class="value" style="color:var(--accent);">${fmtEur(earnedTrips)}</div></div>
+            <div class="kpi"><div class="label">Pedidos / Servicios + Propinas</div><div class="value" style="color:var(--accent);">${fmtEur(earnedTrips)}</div></div>
             <div class="kpi"><div class="label">Bonos Premium Admin</div><div class="value" style="color:var(--primary-dark);">${fmtEur(drv.bonusBalance || 0)}</div></div>
             <div class="kpi"><div class="label">Total Acumulado</div><div class="value" style="color:var(--success);">${fmtEur(totalWallet)}</div></div>
           </div>
           <div class="card">
-            <div class="card-title" style="margin-bottom:10px;">📋 Servicios completados (${myDone.length})</div>
+            <div class="card-title" style="margin-bottom:10px;">📋 Pedidos y Servicios completados (${myDone.length})</div>
             ${myDone.length ? myDone.map(o => `
               <div class="product-row">
                 <div>
-                  <strong>${o.serviceType === "taxi" ? "🚕 Taxi" : "🍔 Delivery"} #${o.code}</strong> · ${esc(o.destLabel || o.address)}
+                  <strong>${o.serviceType === "taxi" ? "🚕 Servicio Taxi" : "🍔 Pedido Delivery"} #${o.code}</strong> · ${esc(o.destLabel || o.address)}
                   <div style="font-size:0.76rem;color:var(--muted);">${fmtDateTime(getOrderDate(o))} · Propinas: ${fmtEur((o.tip||0)+(o.postTip||0))}</div>
                 </div>
                 <strong style="color:var(--success);">${fmtEur(o.walletDriver)}</strong>
-              </div>`).join("") : `<div class="empty">Todavía no has completado carreras.</div>`}
+              </div>`).join("") : `<div class="empty">Todavía no has completado pedidos ni servicios.</div>`}
           </div>
         ` : ""}
 
-        ${state.driverSubTab === "carreras" ? `
+        ${state.driverSubTab === "pedidos" ? `
           ${myActive.length ? `
             <div class="card" style="border-color:var(--primary);">
-              <div class="card-title" style="margin-bottom:10px;">🔥 Servicio en Curso (${myActive.length})</div>
+              <div class="card-title" style="margin-bottom:10px;">🔥 En Curso (${myActive.length})</div>
               ${myActive.map(o => renderDriverActiveCard(o)).join("")}
             </div>` : ""}
 
           <div class="card">
             <div class="card-header">
-              <div class="card-title">📡 Carreras Compatibles Disponibles (${available.length})</div>
+              <div class="card-title">📡 Pedidos y Servicios Disponibles (${available.length})</div>
               <small style="color:var(--muted);">Filtro activo: ${formatModality(drv.modality, drv.vehicleType)}</small>
             </div>
             ${available.length ? `
-              <div class="alert-box">🔔 Hay <strong>${available.length} carrera(s)</strong> lista(s) o en preparación para tu modalidad.</div>
+              <div class="alert-box">🔔 Hay <strong>${available.length} pedido(s)/servicio(s)</strong> disponible(s) para tu modalidad.</div>
               ${available.map(o => {
                 const isTaxi = o.serviceType === "taxi";
                 return `
                   <div class="product-row" style="flex-wrap:wrap;">
                     <div style="flex:1;min-width:210px;">
-                      <span class="badge ${isTaxi ? "b-taxi" : "b-food"}">${isTaxi ? "🚕 TAXI" : "🍔 DELIVERY"}</span>
+                      <span class="badge ${isTaxi ? "b-taxi" : "b-food"}">${isTaxi ? "🚕 SERVICIO TAXI" : "🍔 PEDIDO DELIVERY"}</span>
                       <strong style="margin-left:6px;">#${o.code}</strong> · ${esc(isTaxi ? o.originLabel : o.storeName)}
                       ${o.groupId ? `<span class="badge b-prep">🔗 ${o.isExtraStopOrder ? "Parada Extra" : "Con Parada Extra"}</span>` : ""}
                       ${!isTaxi ? statusBadge(o.status) : ""}
                       <div style="font-size:0.8rem;color:var(--muted);margin-top:4px;">🏁 Destino: ${esc(o.destLabel || o.address)}</div>
                       <div style="font-size:0.84rem;color:var(--success);font-weight:700;margin-top:2px;">Ganancia estimada: ${fmtEur(o.walletDriver)}</div>
                     </div>
-                    <button class="btn btn-primary" onclick="window._driverAcceptOrder('${o.id}')">✅ Aceptar Carrera</button>
+                    <button class="btn btn-primary" onclick="window._driverAcceptOrder('${o.id}')">✅ ${isTaxi ? "Aceptar servicio" : "Aceptar pedido"}</button>
                   </div>`;
               }).join("")}
-            ` : `<div class="empty">Sin carreras disponibles para tu modalidad en este instante. Activa "Iniciar Turno" para alertas sonoras.</div>`}
+            ` : `<div class="empty">Sin pedidos ni servicios disponibles para tu modalidad en este instante. Activa las alertas de sonido arriba para recibir avisos inmediatos.</div>`}
           </div>
         ` : ""}
       `;
@@ -3015,8 +3620,9 @@
     function renderDriverActiveCard(o) {
       const isTaxi = o.serviceType === "taxi";
       const canRelease = state.config.rolePermissions.driverCanRelease;
+      const releaseLabel = isTaxi ? "Liberar servicio" : "Liberar pedido";
       const releaseBtn = canRelease
-        ? `<button class="btn btn-danger btn-sm" onclick="window._driverReleaseOrder('${o.id}')">Liberar carrera</button>`
+        ? `<button class="btn btn-danger btn-sm" onclick="window._driverReleaseOrder('${o.id}')">${releaseLabel}</button>`
         : `<button class="btn btn-secondary btn-sm" disabled>Liberar deshabilitado</button>`;
 
       return `
@@ -3034,6 +3640,11 @@
           </div>
           <p style="font-size:0.86rem;margin-bottom:4px;"><strong>${isTaxi ? "Recogida:" : "Recoger en:"}</strong> ${esc(isTaxi ? o.originLabel : o.storeName)}</p>
           <p style="font-size:0.86rem;margin-bottom:8px;"><strong>Destino:</strong> ${esc(o.destLabel || o.address)}</p>
+          ${isTaxi ? `
+            <div class="identity-box">
+              🛡️ <strong>Confirmación mutua de identidad (Taxi):</strong> Identifícate ante <strong>${esc(o.clientName)}</strong>, confirma su identidad y destino (${esc(o.destLabel || o.address)}) y solicita el <strong>PIN de Abordaje</strong> antes de iniciar el servicio.
+            </div>
+          ` : ""}
           ${!isTaxi && o.status === "chofer_asignado" && !o.kitchenReady ? `
             <div class="alert-box">👨‍🍳 <strong>Cocina está preparando el pedido.</strong> Puedes acercarte al local y validar el código de mostrador al recogerlo.</div>
           ` : ""}
@@ -3108,9 +3719,9 @@
         const sameLinkedGroup = target.groupId && myActive.every(a => a.groupId && a.groupId === target.groupId);
         if (!sameLinkedGroup) {
           openModal(`
-            <h3 style="color:var(--danger);margin-bottom:8px;">🚫 Carrera Activa en Curso</h3>
+            <h3 style="color:var(--danger);margin-bottom:8px;">🚫 Pedido o Servicio Activo en Curso</h3>
             <p style="font-size:0.88rem;line-height:1.5;margin-bottom:12px;">
-              Ya tienes una carrera en curso de otra ruta. Debes completarla antes de aceptar una nueva carrera (solo se permiten sub-órdenes vinculadas de la misma Parada Extra).
+              Ya tienes un pedido o servicio en curso de otra ruta. Debes completarlo antes de aceptar uno nuevo (solo se permiten sub-órdenes vinculadas de la misma Parada Extra).
             </p>
             <button class="btn btn-danger btn-block" onclick="window._closeModal()">Entendido</button>
           `);
@@ -3120,6 +3731,7 @@
 
       let prevSnapshot = null;
       let orderCode = "";
+      let isTaxiOrder = target?.serviceType === "taxi";
       try {
         await runTransaction(db, async (tx) => {
           const ref = doc(db, COL_ORDERS, orderId);
@@ -3130,6 +3742,7 @@
           if (data.driverId && data.driverId !== drv.id) throw new Error("TAKEN");
           if (!driverCanDoService(drv, data.serviceType)) throw new Error("MODALITY");
           orderCode = data.code || orderId.slice(0, 4);
+          isTaxiOrder = data.serviceType === "taxi";
           prevSnapshot = {
             driverId: data.driverId || null,
             driverName: data.driverName || "",
@@ -3149,8 +3762,9 @@
             status: "chofer_asignado"
           });
         });
-        registerUndoAction(`Carrera #${orderCode} aceptada`, orderId, prevSnapshot);
-        showToast("✅ Carrera asignada con éxito.");
+        const lbl = isTaxiOrder ? "Servicio" : "Pedido";
+        registerUndoAction(`${lbl} #${orderCode} aceptado`, orderId, prevSnapshot);
+        showToast(`✅ ${lbl} asignado con éxito.`);
       } catch (err) {
         if (err.message === "CANCELLED") {
           openModal(`
@@ -3161,11 +3775,11 @@
             <button class="btn btn-danger btn-block" onclick="window._closeModal()">Entendido</button>
           `);
         } else if (err.message === "TAKEN") {
-          showToast("⚠️ Otro conductor aceptó esta carrera hace un instante.");
+          showToast("⚠️ Otro conductor aceptó este pedido/servicio hace un instante.");
         } else if (err.message === "MODALITY") {
-          showToast("🚫 Modalidad incompatible para esta carrera.");
+          showToast("🚫 Modalidad incompatible para este pedido/servicio.");
         } else {
-          showToast("❌ No se pudo aceptar la carrera.");
+          showToast("❌ No se pudo aceptar el pedido/servicio.");
         }
       }
     };
@@ -3228,9 +3842,10 @@
     };
 
     window._driverReleaseOrder = async (orderId) => {
-      if (!state.config.rolePermissions.driverCanRelease) return showToast("🚫 Liberar carrera está deshabilitado por Administración.");
+      if (!state.config.rolePermissions.driverCanRelease) return showToast("🚫 Liberar pedido/servicio está deshabilitado por Administración.");
       const o = state.orders.find(x => x.id === orderId);
-      if (!o || !confirm("¿Liberar esta carrera para que otro conductor disponible la tome?")) return;
+      const lbl = o?.serviceType === "taxi" ? "servicio" : "pedido";
+      if (!o || !confirm(`¿Liberar este ${lbl} para que otro conductor disponible lo tome?`)) return;
       const prevData = {
         driverId: o.driverId, driverName: o.driverName, driverVehicle: o.driverVehicle || "",
         driverPhoto: o.driverPhoto || "", driverVehiclePhoto: o.driverVehiclePhoto || "",
@@ -3240,34 +3855,329 @@
       await updateDoc(doc(db, COL_ORDERS, orderId), {
         driverId: null, driverName: "", status: nextStatus
       });
-      registerUndoAction(`Carrera #${o.code} liberada`, orderId, prevData);
-      showToast("🔄 Carrera devuelta a la bolsa disponible.");
+      registerUndoAction(`${lbl === "servicio" ? "Servicio" : "Pedido"} #${o.code} liberado`, orderId, prevData);
+      showToast(`🔄 ${lbl === "servicio" ? "Servicio" : "Pedido"} devuelto a la bolsa disponible.`);
     };
 
-    // ===================== COCINA / COMERCIO (MODO AISLADO + LIBERACIÓN AL ACEPTAR) =====================
+    // ===================== COCINA / COMERCIO (LOGIN INDIVIDUAL + REGISTRO + PROGRESO CONSERVADO) =====================
+    function renderKitchenAuth() {
+      const ld = state.kitchenLoginDraft;
+      const rd = state.kitchenRegDraft;
+      return `
+        <div class="card" style="max-width:540px;margin:10px auto;">
+          <div class="card-header">
+            <div class="card-title">🍳 Acceso de Cocina / Comercio — Aranda Ven</div>
+          </div>
+          <div class="btn-pair" style="margin-bottom:14px;">
+            <button class="subtab ${state.kitchenAuthTab === "login" ? "active" : ""}" onclick="window._setKitchenAuthTab('login')">🔑 Iniciar sesión</button>
+            <button class="subtab ${state.kitchenAuthTab === "register" ? "active" : ""}" onclick="window._setKitchenAuthTab('register')">📝 Registrar comercio</button>
+          </div>
+          ${state.kitchenAuthTab === "login" ? `
+            <div class="form-group">
+              <label>Correo electrónico del comercio *</label>
+              <input id="kLoginEmail" type="email" value="${esc(ld.email)}" class="${fieldErrCls('kLoginEmail')}" placeholder="cocina@micomercio.es" oninput="window._onKitchenLoginDraft('email', this.value)" />
+              ${fieldErrHtml('kLoginEmail')}
+            </div>
+            <div class="form-group">
+              <label>Contraseña de acceso *</label>
+              <div style="display:flex;gap:6px;">
+                <input id="kLoginPass" type="${ld.showPass ? "text" : "password"}" value="${esc(ld.password)}" class="${fieldErrCls('kLoginPass')}" placeholder="Clave de 6 caracteres o tu clave privada" oninput="window._onKitchenLoginDraft('password', this.value)" />
+                <button class="btn btn-sm btn-secondary" type="button" onclick="window._toggleKitchenLoginShowPass()">${ld.showPass ? "🙈" : "👁️"}</button>
+              </div>
+              ${fieldErrHtml('kLoginPass')}
+            </div>
+            <button class="btn btn-primary btn-block" onclick="window._loginKitchen()">Entrar a mi Cocina / Comercio</button>
+            <div style="margin-top:12px;font-size:0.78rem;color:var(--muted);text-align:center;">
+              ¿Tu comercio aún no tiene clave? Regístrate en la pestaña <strong>"Registrar comercio"</strong> y Administración te enviará tu contraseña aleatoria de 6 caracteres a tu correo.
+            </div>
+          ` : `
+            <div class="alert-box">
+              🏪 Registra tu cocina o comercio para operar de forma individual. Administración revisará tu solicitud y te enviará al correo una <strong>clave aleatoria privada de 6 caracteres</strong>.
+            </div>
+            <div class="form-group">
+              <label>Tipo de registro *</label>
+              <select id="kRegMode" onchange="window._onKitchenRegDraft('mode', this.value, true)">
+                <option value="link" ${rd.mode === "link" ? "selected" : ""}>🔗 Vincular a un comercio del catálogo actual (para pruebas individuales)</option>
+                <option value="custom" ${rd.mode === "custom" ? "selected" : ""}>✨ Registrar un comercio nuevo en Aranda / Comarca</option>
+              </select>
+            </div>
+            ${rd.mode === "link" ? `
+              <div class="form-group">
+                <label>Comercio a gestionar individualmente *</label>
+                <select id="kRegLinked" onchange="window._onKitchenRegDraft('linkedStoreId', this.value, true)">
+                  ${STORES.map(s => `<option value="${s.id}" ${rd.linkedStoreId === s.id ? "selected" : ""}>${s.emoji} ${esc(s.name)} (${esc(s.category)})</option>`).join("")}
+                </select>
+              </div>
+            ` : `
+              <div class="form-group">
+                <label>Nombre del comercio / cocina * <small style="font-weight:400;">(acepta tildes y ñ)</small></label>
+                <input id="kRegName" value="${esc(rd.name)}" class="${fieldErrCls('kRegName')}" placeholder="Ej. Asador Peña del Duero" oninput="window._onKitchenRegDraft('name', this.value)" />
+                ${fieldErrHtml('kRegName')}
+              </div>
+              <div class="grid grid-2">
+                <div class="form-group">
+                  <label>Categoría *</label>
+                  <select id="kRegCat" onchange="window._onKitchenRegDraft('category', this.value)">
+                    <option value="Restaurante" ${rd.category === "Restaurante" ? "selected" : ""}>🍔 Restaurante</option>
+                    <option value="Pizzería" ${rd.category === "Pizzería" ? "selected" : ""}>🍕 Pizzería</option>
+                    <option value="Supermercado" ${rd.category === "Supermercado" ? "selected" : ""}>🛍️ Supermercado</option>
+                    <option value="Cafetería" ${rd.category === "Cafetería" ? "selected" : ""}>☕ Cafetería</option>
+                    <option value="Farmacia" ${rd.category === "Farmacia" ? "selected" : ""}>💊 Farmacia</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label>Ícono / Emoji</label>
+                  <input id="kRegEmoji" value="${esc(rd.emoji || "🍽️")}" maxlength="4" oninput="window._onKitchenRegDraft('emoji', this.value)" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Dirección en Aranda / Comarca *</label>
+                <input id="kRegAddr" value="${esc(rd.address)}" class="${fieldErrCls('kRegAddr')}" placeholder="Ej. C/ Isilla 22, Aranda de Duero" oninput="window._onKitchenRegDraft('address', this.value)" />
+                ${fieldErrHtml('kRegAddr')}
+              </div>
+            `}
+            <div class="grid grid-2">
+              <div class="form-group">
+                <label>Correo electrónico del comercio *</label>
+                <input id="kRegEmail" type="email" value="${esc(rd.email)}" class="${fieldErrCls('kRegEmail')}" placeholder="pedidos@comercio.es" oninput="window._onKitchenRegDraft('email', this.value)" />
+                ${fieldErrHtml('kRegEmail')}
+              </div>
+              <div class="form-group">
+                <label>Teléfono de contacto *</label>
+                <input id="kRegPhone" value="${esc(rd.phone)}" class="${fieldErrCls('kRegPhone')}" placeholder="+34 947 000 000" oninput="window._onKitchenRegDraft('phone', this.value)" />
+                ${fieldErrHtml('kRegPhone')}
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block" onclick="window._registerKitchen()">Enviar solicitud de registro</button>
+          `}
+        </div>`;
+    }
+
+    window._setKitchenAuthTab = (t) => { state.kitchenAuthTab = t; clearFormErrors("k"); render(); };
+    window._onKitchenLoginDraft = (k, v) => {
+      state.kitchenLoginDraft[k] = v;
+      if (k === "email") setFormError("kLoginEmail", "");
+      if (k === "password") setFormError("kLoginPass", "");
+    };
+    window._toggleKitchenLoginShowPass = () => { state.kitchenLoginDraft.showPass = !state.kitchenLoginDraft.showPass; render(); };
+    window._onKitchenRegDraft = (k, v, shouldRender = false) => {
+      state.kitchenRegDraft[k] = v;
+      const errMap = { name: "kRegName", address: "kRegAddr", email: "kRegEmail", phone: "kRegPhone" };
+      if (errMap[k]) setFormError(errMap[k], "");
+      if (shouldRender) render();
+    };
+
+    window._registerKitchen = async () => {
+      clearFormErrors("kReg");
+      const rd = state.kitchenRegDraft;
+      const isCustom = rd.mode === "custom";
+      const linked = !isCustom ? STORES.find(s => s.id === rd.linkedStoreId) || STORES[0] : null;
+      const name = isCustom ? (document.getElementById("kRegName")?.value || rd.name || "").trim() : linked.name;
+      const category = isCustom ? (document.getElementById("kRegCat")?.value || rd.category || "Restaurante") : linked.category;
+      const emoji = isCustom ? ((document.getElementById("kRegEmoji")?.value || rd.emoji || "🍽️").trim() || "🍽️") : linked.emoji;
+      const address = isCustom ? (document.getElementById("kRegAddr")?.value || rd.address || "").trim() : linked.address;
+      const emailRaw = (document.getElementById("kRegEmail")?.value || rd.email || "").trim();
+      const email = normStr(emailRaw);
+      const phone = (document.getElementById("kRegPhone")?.value || rd.phone || "").trim();
+
+      state.kitchenRegDraft = { ...rd, name: isCustom ? name : rd.name, category, emoji, address: isCustom ? address : rd.address, email: emailRaw, phone };
+      let hasErr = false;
+      if (isCustom && (!name || !REGEX_NAME_ES.test(name))) {
+        setFormError("kRegName", "Escribe un nombre válido para el comercio (se aceptan acentos y ñ).");
+        hasErr = true;
+      }
+      if (isCustom && !address) {
+        setFormError("kRegAddr", "Indica la dirección del comercio.");
+        hasErr = true;
+      }
+      if (!email || !REGEX_EMAIL.test(email)) {
+        setFormError("kRegEmail", "Ingresa un correo electrónico válido.");
+        hasErr = true;
+      }
+      if (!phone || !REGEX_PHONE.test(phone)) {
+        setFormError("kRegPhone", "Ingresa un teléfono de contacto válido.");
+        hasErr = true;
+      }
+      if (hasErr) {
+        render();
+        return showToast("⚠️ Revisa los campos marcados en rojo.");
+      }
+
+      const dup = state.registeredStores.find(s => normStr(s.email) === email);
+      if (dup) {
+        setFormError("kRegEmail", "Ese correo ya tiene una solicitud o cuenta de comercio registrada.");
+        render();
+        return showToast("⚠️ Ya existe un comercio registrado con ese correo.");
+      }
+
+      const storeId = isCustom ? ("store_" + Date.now().toString(36)) : linked.id;
+      await addDoc(collection(db, COL_STORES), {
+        storeId,
+        isCustomStore: isCustom,
+        name,
+        category,
+        emoji,
+        address,
+        phone,
+        email,
+        status: "pendiente",
+        passwordHash: "",
+        mustChangePassword: true,
+        passwordCustomized: false,
+        createdAtMs: Date.now()
+      });
+
+      state.kitchenRegDraft = { mode: "link", linkedStoreId: "dominos_pizza", name: "", category: "Restaurante", emoji: "🍽️", address: "", phone: "", email: "" };
+      state.kitchenAuthTab = "login";
+      openModal(`
+        <h3 style="margin-bottom:8px;">⏳ Solicitud de Comercio Enviada</h3>
+        <p style="font-size:0.86rem;line-height:1.5;margin-bottom:12px;">
+          Registramos a <strong>${esc(name)}</strong> con el correo <strong>${esc(email)}</strong>.<br><br>
+          Administración revisará el alta en el apartado <strong>Comercios / Cocinas</strong> y te enviará a tu correo una <strong>clave aleatoria privada de 6 caracteres</strong> para iniciar sesión.
+        </p>
+        <button class="btn btn-primary btn-block" onclick="window._closeModal()">Entendido</button>
+      `);
+      render();
+    };
+
+    window._loginKitchen = async () => {
+      clearFormErrors("kLogin");
+      const email = normStr(document.getElementById("kLoginEmail")?.value || state.kitchenLoginDraft.email);
+      const pass = (document.getElementById("kLoginPass")?.value || state.kitchenLoginDraft.password || "").trim();
+      let hasErr = false;
+      if (!email || !REGEX_EMAIL.test(email)) { setFormError("kLoginEmail", "Ingresa el correo electrónico del comercio."); hasErr = true; }
+      if (!pass) { setFormError("kLoginPass", "Ingresa tu contraseña de acceso."); hasErr = true; }
+      if (hasErr) { render(); return showToast("⚠️ Completa correo y contraseña."); }
+
+      const found = state.registeredStores.find(s => normStr(s.email) === email);
+      if (!found) {
+        setFormError("kLoginEmail", "No encontramos ningún comercio registrado con ese correo.");
+        render();
+        return showToast("❌ Comercio no encontrado.");
+      }
+      if (found.status === "pendiente") {
+        setFormError("kLoginEmail", "Tu comercio está pendiente de aprobación en Administración.");
+        render();
+        return showToast("⏳ Comercio pendiente de aprobación.");
+      }
+      if (found.status === "suspendido") {
+        setFormError("kLoginEmail", "Esta cuenta de comercio está suspendida por Administración.");
+        render();
+        return showToast("🚫 Cuenta de comercio suspendida.");
+      }
+
+      const hExact = await hashPassword(pass);
+      const hUpper = await hashPassword(pass.toUpperCase());
+      const valid = found.passwordHash && (found.passwordHash === hExact || (!found.passwordCustomized && found.passwordHash === hUpper));
+      if (!valid) {
+        setFormError("kLoginPass", "Contraseña incorrecta. Verifica la clave enviada a tu correo.");
+        render();
+        return showToast("❌ Contraseña incorrecta.");
+      }
+
+      state.kitchenSession = found;
+      state.kitchenStoreId = found.storeId;
+      state.kitchenLoginDraft = { email: "", password: "", showPass: false };
+      localStorage.setItem("av_kitchen_session", JSON.stringify(found));
+      showToast(`✅ Bienvenido/a a ${esc(found.name)}`);
+      render();
+    };
+
+    window._logoutKitchen = () => {
+      state.kitchenSession = null;
+      state.kitchenShiftOn = false;
+      localStorage.removeItem("av_kitchen_session");
+      clearUndoBanner();
+      showToast("👋 Sesión de cocina cerrada.");
+      render();
+    };
+
+    window._openKitchenChangePassModal = () => {
+      if (!state.kitchenSession) return;
+      openModal(`
+        <h3 style="margin-bottom:8px;">🔐 Cambiar Contraseña Privada</h3>
+        <p style="font-size:0.82rem;color:var(--muted);margin-bottom:10px;">
+          Define tu contraseña definitiva para <strong>${esc(state.kitchenSession.name)}</strong>. Se guarda cifrada (hash) para que solo tu comercio tenga acceso.
+        </p>
+        <div class="form-group">
+          <label>Nueva contraseña (mínimo 6 caracteres) *</label>
+          <input id="kNewPass1" type="password" placeholder="Escribe tu nueva clave privada" />
+        </div>
+        <div class="form-group">
+          <label>Confirmar nueva contraseña *</label>
+          <input id="kNewPass2" type="password" placeholder="Repite tu nueva clave privada" />
+        </div>
+        <span class="field-error" id="kNewPassErr"></span>
+        <button class="btn btn-primary btn-block" style="margin-top:8px;" onclick="window._saveKitchenNewPass()">Guardar mi contraseña privada</button>
+      `);
+    };
+
+    window._saveKitchenNewPass = async () => {
+      if (!state.kitchenSession) return;
+      const p1 = (document.getElementById("kNewPass1")?.value || "").trim();
+      const p2 = (document.getElementById("kNewPass2")?.value || "").trim();
+      const err = document.getElementById("kNewPassErr");
+      if (p1.length < 6) { if (err) err.textContent = "⚠️ La contraseña debe tener al menos 6 caracteres."; return; }
+      if (p1 !== p2) { if (err) err.textContent = "⚠️ Las contraseñas no coinciden."; return; }
+      const newHash = await hashPassword(p1);
+      await updateDoc(doc(db, COL_STORES, state.kitchenSession.id), {
+        passwordHash: newHash,
+        mustChangePassword: false,
+        passwordCustomized: true,
+        passwordUpdatedAtMs: Date.now()
+      });
+      state.kitchenSession = { ...state.kitchenSession, passwordHash: newHash, mustChangePassword: false, passwordCustomized: true };
+      localStorage.setItem("av_kitchen_session", JSON.stringify(state.kitchenSession));
+      closeModal();
+      showToast("🔐 Contraseña privada actualizada. Solo tu comercio tiene acceso a ella.");
+      render();
+    };
+
+    window._dismissKitchenFirstPassHint = async () => {
+      if (!state.kitchenSession) return;
+      await updateDoc(doc(db, COL_STORES, state.kitchenSession.id), { mustChangePassword: false });
+      state.kitchenSession = { ...state.kitchenSession, mustChangePassword: false };
+      localStorage.setItem("av_kitchen_session", JSON.stringify(state.kitchenSession));
+      render();
+    };
+
     function renderKitchenModule() {
-      enforceIsolatedKitchenStore();
-      const isolated = state.config.isolatedStoreMode;
+      if (!state.kitchenSession) return renderKitchenAuth();
+      const ks = state.kitchenSession;
+      state.kitchenStoreId = ks.storeId;
+      const storeObj = getStoreById(ks.storeId);
+      const storeLabel = storeObj ? `${storeObj.emoji} ${storeObj.name}` : `${ks.emoji || "🍳"} ${ks.name}`;
+
       const foodOrders = state.orders.filter(o =>
-        o.serviceType === "delivery" && (state.kitchenStoreId === "ALL" || o.storeId === state.kitchenStoreId)
+        o.serviceType === "delivery" && o.storeId === state.kitchenStoreId
       );
       const activeKitchen = foodOrders.filter(o => !o.cancelled && ["pendiente_cocina", "en_preparacion", "listo_recoger", "chofer_asignado"].includes(o.status));
       const myNotifs = getMyNotifs("restaurante", state.kitchenStoreId);
       const unreadN = myNotifs.filter(n => !n.read).length;
 
       return `
+        ${ks.mustChangePassword ? `
+          <div class="alert-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>🔐 <strong>Clave temporal activa:</strong> Te recomendamos establecer tu propia contraseña privada para que solo tu comercio la conozca.</div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm btn-primary" onclick="window._openKitchenChangePassModal()">Cambiar clave ahora</button>
+              <button class="btn btn-sm btn-secondary" onclick="window._dismissKitchenFirstPassHint()">Más tarde</button>
+            </div>
+          </div>
+        ` : ""}
         <div class="card" style="padding:12px 14px;">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <div class="card-title">
-              🍳 Panel de Cocina / Comercio
-              ${isolated ? `<span class="badge b-ready">🔒 Modo Aislado</span>` : `<span class="badge b-prep">🧪 Modo Pruebas</span>`}
+            <div>
+              <div class="card-title">
+                ${esc(storeLabel)}
+                <span class="badge b-done">🔒 Sesión Individual</span>
+              </div>
+              <small style="color:var(--muted);">${esc(ks.email)} · ${esc(ks.address || storeObj?.address || "Aranda de Duero")}</small>
             </div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <label style="font-size:0.8rem;color:var(--muted);white-space:nowrap;">Comercio activo:</label>
-              <select style="width:auto;padding:6px 10px;font-size:0.82rem;" onchange="window._setKitchenStore(this.value)">
-                ${!isolated ? `<option value="ALL" ${state.kitchenStoreId === "ALL" ? "selected" : ""}>Todos los comercios</option>` : ""}
-                ${STORES.map(s => `<option value="${s.id}" ${state.kitchenStoreId === s.id ? "selected" : ""}>${s.emoji} ${esc(s.name)}</option>`).join("")}
-              </select>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button class="btn btn-sm ${state.kitchenShiftOn ? "btn-success" : "btn-secondary"}" onclick="window._toggleShift('kitchen')">
+                ${state.kitchenShiftOn ? "🟢 Pantalla Activa" : "☀️ Mantener Pantalla"}
+              </button>
             </div>
           </div>
         </div>
@@ -3472,6 +4382,7 @@
               <div><strong>Detalle cliente:</strong> ${esc(o.claim.detail || "—")}</div>
               <div><strong>Registro de alergias en orden:</strong> ${esc(o.allergies || "Ninguna reportada")}</div>
               <div><strong>Productos despachados:</strong> ${(o.items||[]).map(i=>`${i.qty||1}x ${esc(i.name)}`).join(", ")}</div>
+              ${o.claim.photo ? `<div style="margin-top:6px;"><strong>📷 Evidencia fotográfica (toca para ampliar):</strong><img src="${o.claim.photo}" class="claim-thumb" onclick="window._previewPhotoModal('Evidencia Reclamo #${o.code}','${o.claim.photo}')" /></div>` : ""}
             </div>`).join("") : `<div class="empty">✅ Cero reclamos en este rango de fechas.</div>`;
         }
         html += `</div>`;
@@ -3507,13 +4418,17 @@
     // ===================== ADMINISTRADOR (+ PERMISOS + REINICIO LIMPIO + SYNC FIRESTORE) =====================
     function renderAdminModule() {
       const pendingDrv = state.drivers.filter(d => d.status === "pendiente").length;
-      const showFilters = !["flota", "mapa", "permisos", "pantalla"].includes(state.adminSubTab);
+      const pendingStores = state.registeredStores.filter(s => s.status === "pendiente").length;
+      const showFilters = !["flota", "comercios", "mapa", "permisos", "pantalla"].includes(state.adminSubTab);
       return `
         <div class="subtabs">
           <button class="subtab ${state.adminSubTab === "matriz" ? "active" : ""}" onclick="window._setAdminTab('matriz')">📊 Matriz & Billeteras</button>
           <button class="subtab ${state.adminSubTab === "ordenes" ? "active" : ""}" onclick="window._setAdminTab('ordenes')">📦 Órdenes & Reclamos</button>
           <button class="subtab ${state.adminSubTab === "flota" ? "active" : ""}" onclick="window._setAdminTab('flota')">
             🚗 Flota ${pendingDrv ? `<span class="cnt">${pendingDrv}</span>` : ""}
+          </button>
+          <button class="subtab ${state.adminSubTab === "comercios" ? "active" : ""}" onclick="window._setAdminTab('comercios')">
+            🏪 Comercios ${pendingStores ? `<span class="cnt">${pendingStores}</span>` : ""}
           </button>
           <button class="subtab ${state.adminSubTab === "resenas" ? "active" : ""}" onclick="window._setAdminTab('resenas')">⭐ Reseñas & Clientes</button>
           <button class="subtab ${state.adminSubTab === "mapa" ? "active" : ""}" onclick="window._setAdminTab('mapa')">🗺️ Mapa</button>
@@ -3526,12 +4441,231 @@
         ${state.adminSubTab === "matriz" ? renderAdminMatriz() : ""}
         ${state.adminSubTab === "ordenes" ? renderAdminOrders() : ""}
         ${state.adminSubTab === "flota" ? renderAdminFleet() : ""}
+        ${state.adminSubTab === "comercios" ? renderAdminComercios() : ""}
         ${state.adminSubTab === "resenas" ? renderAdminReviewsAndClients() : ""}
         ${state.adminSubTab === "mapa" ? renderAdminMap() : ""}
         ${state.adminSubTab === "permisos" ? renderAdminPermissions() : ""}
         ${state.adminSubTab === "pantalla" ? renderAdminDisplaySettings() : ""}
       `;
     }
+
+    // ===================== ADMIN: GESTIÓN DE COMERCIOS / COCINAS =====================
+    function showStoreCredentialsModal(storeName, storeEmail, plainPassword) {
+      const kitchenUrl = `${window.location.origin}${window.location.pathname}?rol=restaurante`;
+      const subject = `Aranda Ven — Credenciales de acceso para ${storeName}`;
+      const body = `Hola ${storeName},
+
+Tu cuenta de Cocina / Comercio en Aranda Ven ha sido aprobada.
+
+Enlace de acceso: ${kitchenUrl}
+Correo electrónico: ${storeEmail}
+Contraseña temporal (6 caracteres): ${plainPassword}
+
+Por tu seguridad, esta contraseña no queda visible para nadie más. Al iniciar sesión podrás definir tu propia contraseña privada.
+
+Equipo Aranda Ven`;
+      const mailtoHref = `mailto:${encodeURIComponent(storeEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window._lastStoreCredsText = body;
+
+      openModal(`
+        <h3 style="margin-bottom:8px;">🔑 Clave Generada para ${esc(storeName)}</h3>
+        <p style="font-size:0.84rem;color:var(--muted);line-height:1.45;">
+          El sistema generó aleatoriamente una clave alfanumérica de <strong>6 caracteres con dígitos impares</strong> para enviar a <strong>${esc(storeEmail)}</strong>:
+        </p>
+        <div class="pass-code-box">${esc(plainPassword)}</div>
+        <div class="alert-box">
+          🔒 <strong>Privacidad:</strong> En la base de datos solo se guardó el cifrado (hash). Una vez cierres esta ventana, la contraseña no volverá a mostrarse en texto plano; solo el comercio tendrá acceso a ella.
+        </div>
+        <div class="btn-pair" style="margin-bottom:10px;">
+          <a class="btn btn-primary" style="text-decoration:none;" href="${mailtoHref}">📧 Enviar por correo</a>
+          <button class="btn btn-accent" type="button" onclick="window._copyLastStoreCreds()">📋 Copiar mensaje</button>
+        </div>
+        <button class="btn btn-secondary btn-block" onclick="window._closeModal()">Listo, cerrar ventana</button>
+      `);
+    }
+
+    window._copyLastStoreCreds = async () => {
+      try {
+        await navigator.clipboard.writeText(window._lastStoreCredsText || "");
+        showToast("📋 Credenciales copiadas al portapapeles.");
+      } catch (_) {
+        showToast("ℹ️ Copia manualmente la clave mostrada en pantalla.");
+      }
+    };
+
+    function renderAdminComercios() {
+      const list = state.registeredStores || [];
+      return `
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🏪 Comercios / Cocinas Registrados (${list.length})</div>
+            <button class="btn btn-sm btn-primary" onclick="window._toggleAdminNewStoreForm()">
+              ${state.adminNewStoreOpen ? "✕ Cerrar formulario" : "+ Dar de alta comercio"}
+            </button>
+          </div>
+          <p style="font-size:0.82rem;color:var(--muted);margin-bottom:12px;">
+            Aprueba solicitudes o registra nuevos comercios. Al aprobar, el sistema genera automáticamente una contraseña aleatoria alfanumérica de 6 caracteres con dígitos impares y prepara el envío al correo del comercio.
+          </p>
+
+          ${state.adminNewStoreOpen ? `
+            <div style="padding:12px;border-radius:12px;background:var(--row-bg);border:1.5px dashed var(--primary);margin-bottom:14px;">
+              <div style="font-weight:800;margin-bottom:8px;">✨ Alta directa de Comercio / Cocina</div>
+              <div class="form-group">
+                <label>Vincular a comercio del catálogo o crear nuevo</label>
+                <select id="admStoreLink" onchange="window._onAdmStoreLinkChange(this.value)">
+                  <option value="custom">✨ Crear comercio nuevo personalizado</option>
+                  ${STORES.map(s => `<option value="${s.id}">🔗 ${s.emoji} ${esc(s.name)}</option>`).join("")}
+                </select>
+              </div>
+              <div id="admCustomStoreFields">
+                <div class="grid grid-2">
+                  <div class="form-group"><label>Nombre del comercio *</label><input id="admStName" placeholder="Ej. Asador El Lagar" /></div>
+                  <div class="form-group">
+                    <label>Categoría</label>
+                    <select id="admStCat">
+                      <option>Restaurante</option><option>Pizzería</option><option>Supermercado</option><option>Cafetería</option><option>Farmacia</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group"><label>Dirección *</label><input id="admStAddr" placeholder="Ej. Plaza Mayor 10, Aranda de Duero" /></div>
+              </div>
+              <div class="grid grid-2">
+                <div class="form-group"><label>Correo electrónico del comercio *</label><input id="admStEmail" type="email" placeholder="cocina@comercio.es" /></div>
+                <div class="form-group"><label>Teléfono *</label><input id="admStPhone" placeholder="+34 947 000 000" /></div>
+              </div>
+              <button class="btn btn-success btn-block" onclick="window._adminCreateStore()">✅ Crear y Generar Clave (6 car.)</button>
+            </div>
+          ` : ""}
+
+          ${list.length ? list.map(s => `
+            <div class="product-row" style="flex-direction:column;align-items:stretch;">
+              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+                <div>
+                  <strong>${esc(s.emoji || "🏪")} ${esc(s.name)}</strong>
+                  <span class="badge ${s.status === "aprobado" ? "b-done" : s.status === "pendiente" ? "b-pending" : "b-cancel"}">${esc(s.status).toUpperCase()}</span>
+                  <span class="badge b-prep">${esc(s.category || "Comercio")}</span>
+                  ${s.isCustomStore ? `<span class="badge b-ready">Nuevo en Catálogo</span>` : `<span class="badge b-food">Catálogo Base</span>`}
+                  <div style="font-size:0.78rem;color:var(--muted);margin-top:3px;">
+                    📧 <strong>${esc(s.email)}</strong> · 📞 ${esc(s.phone || "—")} · 📍 ${esc(s.address || "—")}
+                  </div>
+                  <div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">
+                    Seguridad de clave: ${s.passwordCustomized ? "🔒 Privada (definida por el comercio)" : s.passwordHash ? "🔑 Temporal cifrada enviada al correo" : "⏳ Pendiente de generar"}
+                  </div>
+                </div>
+              </div>
+              <div style="margin-top:8px;">
+                ${s.status === "pendiente" ? `
+                  <div class="btn-pair">
+                    <button class="btn btn-sm btn-success" onclick="window._adminApproveStore('${s.id}')">✅ Aprobar y Generar Clave</button>
+                    <button class="btn btn-sm btn-danger" onclick="window._adminDeleteStore('${s.id}')">🚫 Rechazar</button>
+                  </div>
+                ` : ""}
+                ${s.status === "aprobado" ? `
+                  <div class="btn-pair">
+                    <button class="btn btn-sm btn-primary" onclick="window._adminRegenStorePass('${s.id}')">🔄 Regenerar clave (6 car.)</button>
+                    <button class="btn btn-sm btn-danger" onclick="window._adminToggleStoreSuspend('${s.id}', true)">⏸️ Suspender</button>
+                  </div>
+                ` : ""}
+                ${s.status === "suspendido" ? `
+                  <div class="btn-pair">
+                    <button class="btn btn-sm btn-success" onclick="window._adminToggleStoreSuspend('${s.id}', false)">♻️ Reactivar</button>
+                    <button class="btn btn-sm btn-danger" onclick="window._adminDeleteStore('${s.id}')">🗑️ Eliminar</button>
+                  </div>
+                ` : ""}
+              </div>
+            </div>
+          `).join("") : `<div class="empty">Todavía no hay comercios registrados con cuenta individual. Pueden registrarse desde el perfil Cocina o darlos de alta aquí.</div>`}
+        </div>`;
+    }
+
+    window._toggleAdminNewStoreForm = () => { state.adminNewStoreOpen = !state.adminNewStoreOpen; render(); };
+    window._onAdmStoreLinkChange = (val) => {
+      const box = document.getElementById("admCustomStoreFields");
+      if (box) box.style.display = val === "custom" ? "block" : "none";
+    };
+
+    window._adminCreateStore = async () => {
+      const linkVal = document.getElementById("admStoreLink")?.value || "custom";
+      const isCustom = linkVal === "custom";
+      const linked = !isCustom ? STORES.find(s => s.id === linkVal) : null;
+      const name = isCustom ? (document.getElementById("admStName")?.value || "").trim() : linked.name;
+      const category = isCustom ? (document.getElementById("admStCat")?.value || "Restaurante") : linked.category;
+      const address = isCustom ? (document.getElementById("admStAddr")?.value || "").trim() : linked.address;
+      const email = normStr(document.getElementById("admStEmail")?.value || "");
+      const phone = (document.getElementById("admStPhone")?.value || "").trim();
+
+      if (!name || !email || !REGEX_EMAIL.test(email) || !phone || (isCustom && !address)) {
+        return showToast("⚠️ Completa nombre, correo válido, teléfono y dirección.");
+      }
+      if (state.registeredStores.some(s => normStr(s.email) === email)) {
+        return showToast("⚠️ Ya existe un comercio registrado con ese correo.");
+      }
+
+      const plainPass = genOddAlphanumericPassword();
+      const passwordHash = await hashPassword(plainPass);
+      const storeId = isCustom ? ("store_" + Date.now().toString(36)) : linked.id;
+
+      await addDoc(collection(db, COL_STORES), {
+        storeId,
+        isCustomStore: isCustom,
+        name,
+        category,
+        emoji: isCustom ? "🍽️" : linked.emoji,
+        address,
+        phone,
+        email,
+        status: "aprobado",
+        passwordHash,
+        mustChangePassword: true,
+        passwordCustomized: false,
+        createdAtMs: Date.now()
+      });
+
+      state.adminNewStoreOpen = false;
+      render();
+      showStoreCredentialsModal(name, email, plainPass);
+    };
+
+    window._adminApproveStore = async (id) => {
+      const s = state.registeredStores.find(x => x.id === id);
+      if (!s) return;
+      const plainPass = genOddAlphanumericPassword();
+      const passwordHash = await hashPassword(plainPass);
+      await updateDoc(doc(db, COL_STORES, id), {
+        status: "aprobado",
+        passwordHash,
+        mustChangePassword: true,
+        passwordCustomized: false,
+        approvedAtMs: Date.now()
+      });
+      showStoreCredentialsModal(s.name, s.email, plainPass);
+    };
+
+    window._adminRegenStorePass = async (id) => {
+      const s = state.registeredStores.find(x => x.id === id);
+      if (!s || !confirm(`¿Generar una nueva clave aleatoria de 6 caracteres para ${s.name}? La clave anterior dejará de funcionar.`)) return;
+      const plainPass = genOddAlphanumericPassword();
+      const passwordHash = await hashPassword(plainPass);
+      await updateDoc(doc(db, COL_STORES, id), {
+        passwordHash,
+        mustChangePassword: true,
+        passwordCustomized: false,
+        passwordUpdatedAtMs: Date.now()
+      });
+      showStoreCredentialsModal(s.name, s.email, plainPass);
+    };
+
+    window._adminToggleStoreSuspend = async (id, suspend) => {
+      await updateDoc(doc(db, COL_STORES, id), { status: suspend ? "suspendido" : "aprobado" });
+      showToast(suspend ? "⏸️ Comercio suspendido." : "♻️ Comercio reactivado.");
+    };
+
+    window._adminDeleteStore = async (id) => {
+      const s = state.registeredStores.find(x => x.id === id);
+      if (!confirm(`¿Eliminar el registro del comercio "${s?.name || ""}"?`)) return;
+      await deleteDoc(doc(db, COL_STORES, id));
+      showToast("🗑️ Registro de comercio eliminado.");
+    };
 
     window._setAdminTab = (t) => { state.adminSubTab = t; render(); };
 
@@ -3544,7 +4678,7 @@
       }
 
       showToast("🧹 Limpiando colecciones de pruebas en Firestore...", 4000);
-      const targets = [COL_ORDERS, COL_CLIENTS, COL_DRIVERS, COL_NOTIFS, COL_BLACKLIST];
+      const targets = [COL_ORDERS, COL_CLIENTS, COL_DRIVERS, COL_NOTIFS, COL_BLACKLIST, COL_STORES];
       let deletedCount = 0;
       try {
         for (const colName of targets) {
@@ -3556,8 +4690,10 @@
         }
         state.clientSession = null;
         state.driverSession = null;
+        state.kitchenSession = null;
         localStorage.removeItem("av_client_session");
         localStorage.removeItem("av_driver_session");
+        localStorage.removeItem("av_kitchen_session");
         clearClientFormMemory();
         clearCtxBanner();
         clearUndoBanner();
@@ -3608,7 +4744,7 @@
             <input type="checkbox" ${rp.driverCanRegister ? "checked" : ""} onchange="window._toggleRolePerm('driverCanRegister', this.checked)" />
           </div>
           <div class="toggle-row">
-            <div><strong>🚗 Conductor: Liberar carrera asignada</strong><div style="font-size:0.76rem;color:var(--muted);">Permite devolver una carrera en curso a la bolsa</div></div>
+            <div><strong>🚗 Conductor: Liberar pedido o servicio asignado</strong><div style="font-size:0.76rem;color:var(--muted);">Permite devolver un pedido o servicio en curso a la bolsa</div></div>
             <input type="checkbox" ${rp.driverCanRelease ? "checked" : ""} onchange="window._toggleRolePerm('driverCanRelease', this.checked)" />
           </div>
           <div class="toggle-row">
@@ -3622,7 +4758,7 @@
             <div class="card-title">🔥 Editor de Promociones Activas por Tienda</div>
             <small style="color:var(--muted);">Deja vacío el badge para ocultar la oferta</small>
           </div>
-          ${STORES.map(s => {
+          ${getAllStores().map(s => {
             const pr = getStorePromo(s);
             return `
               <div class="product-row" style="flex-direction:column;align-items:stretch;">
@@ -3677,7 +4813,7 @@
 
     window._saveStorePromos = async () => {
       const nextPromos = {};
-      STORES.forEach(s => {
+      getAllStores().forEach(s => {
         nextPromos[s.id] = {
           promoBadge: (document.getElementById("promoBadge_" + s.id)?.value || "").trim(),
           promoText: (document.getElementById("promoText_" + s.id)?.value || "").trim()
@@ -3753,10 +4889,14 @@
             </div>
           </div>
 
+          <button class="btn btn-success btn-block" style="margin-bottom:14px;padding:12px;" onclick="window._commitDisplaySync()">
+            ☁️ Guardar y Aplicar Colores y Tipografía en Todos los Perfiles
+          </button>
+
           <div style="padding:14px;border-radius:12px;background:var(--row-bg);border:1px solid var(--border);">
             <div style="font-size:0.78rem;color:var(--muted);font-weight:700;margin-bottom:6px;">VISTA PREVIA EN VIVO</div>
-            <div style="font-weight:800;font-size:1.05rem;margin-bottom:4px;">Aranda Ven v4.0 — Delivery & Taxi</div>
-            <p style="font-size:0.86rem;color:var(--muted);margin-bottom:10px;">Así se visualizan los textos, etiquetas y botones principales en todos los teléfonos conectados.</p>
+            <div style="font-weight:800;font-size:1.05rem;margin-bottom:4px;">Aranda Ven v4.1 — Delivery & Taxi</div>
+            <p style="font-size:0.86rem;color:var(--muted);margin-bottom:10px;">Así se visualizan los textos, etiquetas y botones principales en Cliente, Conductor, Cocina y Administrador.</p>
             <div class="btn-pair">
               <button class="btn btn-primary" type="button">Botón Primario</button>
               <button class="btn btn-accent" type="button">Botón Acento</button>
@@ -3771,7 +4911,7 @@
       applyDisplaySettings(state.display);
       await syncDisplayToFirestore(state.display);
       render();
-      showToast(`🎨 Tema sincronizado en vivo en todos los dispositivos.`);
+      showToast(`🎨 Tema sincronizado en vivo en todos los perfiles.`);
     };
 
     window._updateDisplayProp = async (prop, val, immediateSync = false) => {
@@ -3781,10 +4921,22 @@
         state.display.inputBg = val;
         state.display.topbarBg = val;
       }
-      if (prop === "surface") state.display.rolebarBg = val;
-      if (prop === "primary") state.display.primaryDark = val;
+      if (prop === "surface") {
+        state.display.rolebarBg = val;
+        state.display.surface2 = val;
+      }
+      if (prop === "primary") {
+        state.display.primaryDark = val;
+        state.display.primaryText = getContrastText(val);
+      }
       applyDisplaySettings(state.display);
-      if (immediateSync) await syncDisplayToFirestore(state.display);
+      if (immediateSync) {
+        await syncDisplayToFirestore(state.display);
+        showToast("☁️ Tipografía sincronizada en todos los perfiles.");
+      } else {
+        clearTimeout(_displaySyncTimer);
+        _displaySyncTimer = setTimeout(() => syncDisplayToFirestore(state.display), 300);
+      }
       if (prop === "fontSize" || prop === "fontFamily") render();
     };
 
@@ -3905,7 +5057,7 @@
       const csv = rows.map(r => r.map(x => `"${String(x).replace(/"/g,'""')}"`).join(",")).join("\n");
       const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-      a.download = "ArandaVen_v4_Matriz_Contable.csv"; a.click();
+      a.download = "ArandaVen_v4_1_Matriz_Contable.csv"; a.click();
     };
 
     function renderAdminOrders() {
@@ -3930,7 +5082,10 @@
               <div style="font-size:0.78rem;color:var(--muted);margin:4px 0;">
                 ${fmtDateTime(getOrderDate(o))} · ${esc(o.storeName || "Taxi")} · Chofer actual: <strong>${esc(o.driverName || "Sin asignar")}</strong>
               </div>
-              ${o.claim ? `<div class="alert-box alert-danger" style="margin:4px 0;">🚩 <strong>RECLAMO (${esc(o.claim.status)}):</strong> ${esc(o.claim.reason)} — ${esc(o.claim.detail || "")}</div>` : ""}
+              ${o.claim ? `<div class="alert-box alert-danger" style="margin:4px 0;">
+                🚩 <strong>RECLAMO (${esc(o.claim.status)}):</strong> ${esc(o.claim.reason)} — ${esc(o.claim.detail || "")}
+                ${o.claim.photo ? `<div style="margin-top:4px;"><small>📷 Evidencia del cliente (toca para ampliar):</small><img src="${o.claim.photo}" class="claim-thumb" onclick="window._previewPhotoModal('Evidencia Reclamo #${o.code}','${o.claim.photo}')" /></div>` : ""}
+              </div>` : ""}
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
                 ${!o.cancelled && o.status !== "completado" ? `
                   <select id="reass_${o.id}" style="width:auto;padding:5px 8px;font-size:0.78rem;">
@@ -4395,7 +5550,7 @@
       if (state.mapInstance) { state.mapInstance.remove(); state.mapInstance = null; }
       const map = L.map("adminMapBox").setView([41.6704, -3.6892], 12);
       L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(map);
-      STORES.forEach(s => L.marker(s.coords).addTo(map).bindPopup(`${s.emoji} <strong>${s.name}</strong>`));
+      getAllStores().forEach(s => L.marker(s.coords).addTo(map).bindPopup(`${s.emoji} <strong>${s.name}</strong>`));
       state.orders.filter(o => !o.cancelled && o.status !== "completado").forEach(o => {
         const pt = o.coords || [41.6708, -3.6889];
         L.circleMarker(pt, { radius: 9, color: o.serviceType === "taxi" ? "#eab308" : "#0284c7", fillOpacity: 0.85 })
@@ -4443,7 +5598,8 @@
       const box = document.getElementById("cartFabContainer");
       const cnt = cartCount();
       if (state.role === "cliente" && state.clientSession && state.clientSubTab === "delivery" && cnt > 0) {
-        box.innerHTML = `<button class="cart-fab" onclick="window._setClientTab('carrito')">🛒 Ver Carrito (${cnt}) · ${fmtEur(cartFoodSubtotal())}</button>`;
+        const prc = getCartPricingBreakdown();
+        box.innerHTML = `<button class="cart-fab" onclick="window._setClientTab('carrito')">🛒 Ver Carrito (${cnt}) · ${fmtEur(prc.subtotalAfterPromo)}${prc.promoDiscount > 0 ? " 🎁" : ""}</button>`;
       } else {
         box.innerHTML = "";
       }
@@ -4451,6 +5607,12 @@
 
     // ===================== MASTER RENDER =====================
     function render() {
+      const activeEl = document.activeElement;
+      const keepFocusId = (activeEl && activeEl.id && document.getElementById("appRoot")?.contains(activeEl) && ["INPUT", "TEXTAREA"].includes(activeEl.tagName) && activeEl.type !== "file" && activeEl.type !== "checkbox" && activeEl.type !== "color" && activeEl.type !== "range")
+        ? activeEl.id : null;
+      const selStart = keepFocusId ? activeEl.selectionStart : null;
+      const selEnd = keepFocusId ? activeEl.selectionEnd : null;
+
       renderRoleBar();
       renderTopActions();
       renderCartFab();
@@ -4461,6 +5623,14 @@
       else if (state.role === "conductor") root.innerHTML = renderDriverModule();
       else if (state.role === "restaurante") root.innerHTML = renderKitchenModule();
       else if (state.role === "admin") root.innerHTML = renderAdminModule();
+
+      if (keepFocusId) {
+        const nextEl = document.getElementById(keepFocusId);
+        if (nextEl) {
+          nextEl.focus();
+          try { if (selStart !== null) nextEl.setSelectionRange(selStart, selEnd); } catch (_) {}
+        }
+      }
     }
 
     // Start
